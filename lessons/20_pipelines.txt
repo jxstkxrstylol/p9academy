@@ -1,0 +1,67 @@
+P9ACADEMY LESSON 1
+id: c03.l03
+title: Project: rc Pipelines and a Native Filter
+course: c03
+course_title: Control Flow and Functions
+difficulty: developing
+effort: 100 minutes
+prereq: c03.l02
+summary: Build a native byte and line counter, compose it into rc pipelines and command substitution, check $status explicitly, and turn the command into a tested pipeline stage.
+
+@section Pipelines connect descriptors, not shell syntax
+In rc, `a | b` connects a's standard output to b's standard input through a pipe. Each side is a separate process with its own exit status; the pipeline's status is the last command's status. Programs that read standard input must handle descriptor 0, and filter commands write to descriptor 1. A native filter therefore reads until read returns 0, counts bytes and fields from the bytes it actually received, and reports write failures.
+
+Use simple pipelines to isolate stages. `echo alpha beta | ./linecount -w` should print 2. `echo alpha beta | ./linecount -l` should print 1, and `echo alpha beta | ./linecount -c` should print 11 including the newline. The command should also accept a file operand, reject extra operands, and exit nonempty when an input or output operation fails.
+@end
+
+@section rc functions, substitution, and status
+rc functions are defined with `fn name { ... }`. Command substitution `` `{cmd}`` captures output as a list of words. Free carets concatenate adjacent quoted and substituted fragments, so `$3' (expected '$2')'` is a single diagnostic string. Use `if(! ~ $1 $2)` to compare words and `$status` after every external command you care about. Tests built from echo and linecount are portable, fast, and do not need a large fixture.
+
+Do not assume sh or bash syntax. rc uses `$name`, `fn`, `~`, and `>[1=2]` for descriptor redirection. A test script that accidentally uses `$?`, `[[ ]]`, or `function` is testing the wrong shell. Keep failures explicit: a missing file and an unknown flag must never look like success because a later echo reset `$status`.
+@end
+
+@objectives
+- Build a native filter that handles stdin, a file operand, short reads, and output errors.
+- Use rc pipelines, command substitution, functions, and status checks correctly.
+- Design tests where a wrong count or swallowed failure causes a nonzero exit.
+- Explain why pipeline status belongs to the last stage and how to test each stage.
+@end
+
+@exercise
+type: trace
+title: c03.l03.ex01 - Track bytes, words, and statuses through a pipeline
+text: Trace `echo alpha beta | ./linecount -w` and `./linecount /no/such/file >[2]/dev/null` step by step. For each, name the processes, the descriptor connections, the value of $status after the pipeline, and what the test script should assert. Then add a pipeline whose final stage fails and explain which status the shell reports.
+@end
+
+@exercise
+type: project
+title: c03.l03.ex02 - Extend linecount and prove each pipeline stage
+text: Build linecount and the pipeline script, then extend linecount with a -m flag that prints the longest line length in bytes. Add rc tests for empty input, a file with no final newline, an oversize line, a missing input, and a write failure to /dev/full if available. Every failure must preserve a nonempty $status and print one clear diagnostic; do not let a test helper reset status before it is checked.
+@end
+
+@outcomes
+- You can write and test a native file-and-stdin filter.
+- You can compose commands with rc pipelines and inspect status deliberately.
+- You can extend a command and its tests without hiding failures behind shell defaults.
+@end
+
+@references
+- man 1 rc - pipelines, functions, command substitution, and $status.
+- man 2 pipe - descriptor-level pipeline mechanics.
+- man 2 read, man 2 write - short transfers and EOF.
+- /sys/src/cmd - examples of native filters and their test scripts.
+@end
+
+@code
+title: Count lines, words, and bytes from stdin or one file
+file: lessons/examples/c03_l03_linecount.c
+lang: Plan 9 C
+desc: c03.l03.linecount parses -l/-w/-c, reads through a descriptor with a fixed buffer, counts bytes and whitespace-separated words, and propagates open, read, and write failures.
+@end
+
+@code
+title: Exercise the counter through rc pipelines and status checks
+file: lessons/examples/c03_l03_pipeline.rc
+lang: rc
+desc: c03.l03.pipeline defines rc helpers for comparisons and failures, checks word, line, and byte counts through pipelines, and requires missing-file and unknown-flag cases to exit nonempty.
+@end

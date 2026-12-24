@@ -1,0 +1,123 @@
+P9ACADEMY INDEX 1
+@course
+id: c01
+title: Orientation and the First Native Program
+summary: Explain the native programming environment and independently build, run, inspect, and diagnose a small command.
+meta: introductory - no prior Plan 9 experience
+lesson: 01_orientation.txt c01.l01
+lesson: 02_hello.txt c01.l02
+lesson: 03_build.txt c01.l03
+lesson: 04_errors.txt c01.l04
+lesson: 05_p9info.txt c01.l05
+@end
+
+@course
+id: c02
+title: Values, Types, Operators, and Text
+summary: Choose native types deliberately, reason about representation and conversions, and format values without hiding overflow or encoding issues.
+meta: introductory - scalar types and native text
+lesson: 06_types.txt c02.l01
+lesson: 17_runes.txt c02.l02
+lesson: 18_literals.txt c02.l03
+@end
+
+@course
+id: c03
+title: Control Flow and Functions
+summary: Decompose native programs into clear functions and process real input with explicit control flow.
+meta: introductory - branches, loops, and modules
+lesson: 07_control.txt c03.l01
+lesson: 19_argbegin.txt c03.l02
+lesson: 20_pipelines.txt c03.l03
+@end
+
+@course
+id: c04
+title: Arrays, Strings, and UTF
+summary: Manipulate bounded arrays and native strings while respecting the difference between bytes and runes.
+meta: developing - bounded data and runes
+lesson: 08_strings.txt c04.l01
+lesson: 21_bytes.txt c04.l02
+lesson: 22_buffers.txt c04.l03
+@end
+
+@course
+id: c05
+title: Pointers and Memory Management
+summary: Reason about addresses, ownership, allocation failure, growth, and native memory diagnostics.
+meta: developing - pointers and ownership
+lesson: 09_memory.txt c05.l01
+lesson: 23_nilsafe.txt c05.l02
+lesson: 24_growth.txt c05.l03
+@end
+
+@course
+id: c06
+title: Structures and Data Structures
+summary: Model native records and choose simple data structures with explicit invariants and ownership.
+meta: developing - records and containers
+lesson: 10_records.txt c06.l01
+lesson: 25_init.txt c06.l02
+lesson: 26_containers.txt c06.l03
+@end
+
+@course
+id: c07
+title: Plan 9 C Dialect and Craftsmanship
+summary: Read native system code fluently and make deliberate use and deliberate avoidance of dialect features.
+meta: advanced - native idioms and style
+lesson: 11_dialect.txt c07.l01
+lesson: 27_hygiene.txt c07.l02
+lesson: 28_idioms.txt c07.l03
+@end
+
+@course
+id: c08
+title: Native Libraries and Robust Program Design
+summary: Compose native formatting, buffered I/O, parsing, custom formats, and regular expressions into reliable commands.
+meta: intermediate - formatting and libraries
+lesson: 12_libraries.txt c08.l01
+lesson: 29_format.txt c08.l02
+lesson: 30_bio.txt c08.l03
+@end
+
+@course
+id: c09
+title: Filesystems and the 9P Data Model
+summary: Manipulate native files, directories, and metadata and explain how path operations relate to file servers and 9P.
+meta: intermediate - descriptors and filesystems
+lesson: 13_files.txt c09.l01
+lesson: 31_dirread.txt c09.l02
+lesson: 32_meta.txt c09.l03
+@end
+
+@course
+id: c10
+title: Processes, Namespaces, and Concurrency
+summary: Construct and supervise processes, pipelines, namespaces, and channel-based native programs without hidden sharing.
+meta: advanced - rfork, pipes, and libthread
+lesson: 14_processes.txt c10.l01
+lesson: 33_execwait.txt c10.l02
+lesson: 34_namespace.txt c10.l03
+lesson: 35_threads.txt c10.l04
+@end
+
+@course
+id: c11
+title: libdraw and Interactive Graphics
+summary: Create resizing native graphical programs with measured text, resource ownership, and mouse, keyboard, and channel input.
+meta: intermediate - libdraw and input
+lesson: 15_graphics.txt c11.l01
+lesson: 36_backbuf.txt c11.l02
+lesson: 37_input.txt c11.l03
+@end
+
+@course
+id: c12
+title: Advanced Systems Programming and Capstone
+summary: Reason about 9P services, network-facing file interfaces, authentication boundaries, and production-quality native systems.
+meta: capstone - 9P servers and capstone design
+lesson: 16_9p.txt c12.l01
+lesson: 38_lib9p.txt c12.l02
+lesson: 39_srvn.txt c12.l03
+@end

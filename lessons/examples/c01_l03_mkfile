@@ -1,0 +1,14 @@
+# c01.l03.mkfile - annotated native build file for the two-file example.
+</$objtype/mkfile
+
+TARG=twofiles
+BIN=/$objtype/bin
+
+OFILES=\
+	greet.$O\
+	main.$O\
+
+HFILES=\
+	greet.h\
+
+</sys/src/cmd/mkone

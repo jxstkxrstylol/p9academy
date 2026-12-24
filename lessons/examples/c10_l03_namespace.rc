@@ -1,0 +1,23 @@
+#!/bin/rc
+# c10.l03.namespace - prepare a scratch tree and run bindtry.
+# Run from the directory containing the compiled bindtry.
+
+base = $1
+if(~ $base '')
+	base = /tmp/p9bind.$pid
+mkdir $base
+mkdir $base/orig $base/extra
+echo original-a > $base/orig/a.txt
+echo original-b > $base/orig/b.txt
+echo extra-a > $base/extra/a.txt
+echo extra-c > $base/extra/c.txt
+./bindtry $base
+status = $status
+rm -f $base/orig/a.txt $base/orig/b.txt $base/extra/a.txt $base/extra/c.txt $base/extra/new.txt
+rmdir $base/orig $base/extra $base
+if(~ $status '') {
+	echo 'namespace bind checks completed'
+	exit 0
+}
+echo 'bindtry failed: '^$status >[1=2]
+exit $status

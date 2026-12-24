@@ -1,0 +1,82 @@
+P9ACADEMY LESSON 1
+id: c06.l02
+title: Record Initialization and Invariants
+course: c06
+course_title: Structures and Data Structures
+difficulty: developing
+effort: 60 minutes
+prereq: c06.l01
+summary: Initialize records with designated and zero initializers, validate nested struct invariants, reject invalid state while preserving old values, and keep every record either valid or untouched.
+
+@section Designated and zero initializers
+C23 designated initializers name each member explicitly, so unlisted members are zeroed. This makes records self-documenting and immune to field reordering:
+
+Span all = { .hi = 100 };
+Span empty = {0};
+
+Nested records initialize by nesting braces:
+
+Window w = {
+	.name = "editor",
+	.span = { .lo = 0, .hi = 100 },
+	.flags = 0,
+	.limit = 512,
+};
+
+Zero initialization is cheap and reliable: `{0}` clears every member, including nested structs and unions.
+@end
+
+@section Invariants are checked on mutation
+A Span is valid only when lo <= hi. spanset rejects lo > hi before touching the record, so a failed call leaves the old span intact. Container validation recurses: a Window is valid only when its name is nonempty, its limit is nonnegative, and its span is valid.
+
+int spanset(Span *s, long lo, long hi)
+{
+	if(s == nil || lo > hi){
+		werrstr("span [%ld,%ld] violates lo <= hi", lo, hi);
+		return -1;
+	}
+	s->lo = lo;
+	s->hi = hi;
+	return 0;
+}
+
+Callers check the return and never assume a record changed just because a setter returned.
+@end
+
+@objectives
+- Use designated and zero initializers for records and nesting.
+- Validate record invariants before accepting input.
+- Reject invalid mutations while preserving old values.
+- Validate containers recursively.
+@end
+
+@exercise
+type: check
+title: c06.l02.ex01 - Decide initializer and validation outcomes
+text: For each declaration, state which members are zeroed, which are set, and whether the record passes validation: `Span all = { .hi = 100 }`, `Span bad = { .lo = 9 }`, `Window w = { .name = "editor", .span = { .lo = 5, .hi = 3 } }`, and `Span empty = {0}`. Explain why spanset with lo > hi must not change old.lo or old.hi.
+@end
+
+@exercise
+type: build
+title: c06.l02.ex02 - Validate spans and windows
+text: Build c06_l02_init.c, exercise valid and invalid designated initializers, call spanset with lo > hi and confirm the old span is unchanged, then add a window_set helper that rejects empty names and invalid spans atomically. Document the validation order and preserved state for each rejected call.
+@end
+
+@outcomes
+- You can initialize records with designated and zero initializers.
+- You can reject invalid mutations while keeping old state intact.
+- You can validate nested records recursively.
+@end
+
+@references
+- C23 designated initializers.
+- /sys/include/draw.h - native Point and Rectangle initialization.
+- man 3 strcpy / %r - error reporting conventions.
+@end
+
+@code
+title: Designated and zero initializers with validated invariants
+file: lessons/examples/c06_l02_init.c
+lang: Plan 9 C
+desc: c06.l02.init initializes Span and Window records with designated and zero initializers, validates span lo <= hi and window fields, and rejects span mutations that violate the invariant while preserving old values.
+@end

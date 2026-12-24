@@ -1,0 +1,74 @@
+P9ACADEMY LESSON 1
+id: c05.l02
+title: Nil Safety, Pointer Arithmetic, and mallocz
+course: c05
+course_title: Pointers and Memory Management
+difficulty: intermediate
+effort: 60 minutes
+prereq: c05.l01
+summary: Validate nil arguments before use, keep pointer arithmetic inside one array, allocate zeroed storage with mallocz, tag allocations, and free then nil pointers so dead storage cannot be reused.
+
+@section Reject nil before dereferencing
+Plan 9 programs do not trust callers. Every exported helper validates its pointer arguments first and uses werrstr to record why a call failed. Nil checks guard arrays, output pointers, and lengths before any dereference or arithmetic.
+
+if(a == nil || sum == nil || n <= 0){
+	werrstr("sum_span: nil array or nonpositive length");
+	return -1;
+}
+
+A nil result from mallocz is also an error: check it immediately and exit cleanly with sysfatal rather than walking a nil pointer.
+@end
+
+@section Pointer arithmetic stays within one array
+Forming `end = a + n` is legal as one-past-the-end, but dereferencing it is not. Loop with `for(p = a; p < end; p++)` so every dereference stays inside the array. Never subtract unrelated pointers or add an index large enough to wrap past allocation boundaries.
+
+Native allocation tags record where memory came from for leak diagnostics. Tag after a successful mallocz:
+
+v = mallocz(n * sizeof *v, 1);
+if(v == nil)
+	sysfatal("mallocz: %r");
+setmalloctag(v, getcallerpc(&v));
+
+Free and nil together so the same variable cannot be freed twice and cannot dangle:
+
+free(v);
+v = nil;
+@end
+
+@objectives
+- Validate nil pointers before dereference or arithmetic.
+- Walk an array only through one-past-the-end.
+- Use mallocz and setmalloctag for zeroed, tagged allocations.
+- Free then nil pointers to prevent double-free and dangling use.
+@end
+
+@exercise
+type: check
+title: c05.l02.ex01 - Identify nil and boundary defects
+text: For each fragment, say whether it is defined behavior: (a) passing nil to sum_span; (b) looping `p <= end`; (c) reading `v[-1]`; (d) freeing `v` twice; (e) using `v` after `free(v); v = nil`. Then write werrstr diagnostics for two nil-argument calls.
+@end
+
+@exercise
+type: build
+title: c05.l02.ex02 - Build a nil-safe span sum
+text: Build c05_l02_ptrarith.c, run it with lengths 0, 1, and 6, and confirm sum and tagging output. Then add a call that deliberately passes nil and confirm it prints werrstr and returns -1 instead of crashing.
+@end
+
+@outcomes
+- You can reject nil arguments explicitly.
+- You can walk arrays inside one-past-the-end only.
+- You can tag, free, and nil allocations safely.
+@end
+
+@references
+- man 3 mallocz - zeroed allocation.
+- man 3 setmalloctag - allocation tagging.
+- man 2 errno / %r - werrstr diagnostics.
+@end
+
+@code
+title: Nil checks, in-array pointer arithmetic, and tagged mallocz
+file: lessons/examples/c05_l02_ptrarith.c
+lang: Plan 9 C
+desc: c05.l02.ptrarith rejects nil and bad lengths, sums an array through one-past-the-end, tags the allocation, frees it, and nils the pointer.
+@end

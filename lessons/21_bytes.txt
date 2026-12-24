@@ -1,0 +1,61 @@
+P9ACADEMY LESSON 1
+id: c04.l02
+title: Bounded Buffers and UTF-Safe Truncation
+course: c04
+course_title: Arrays, Strings, and UTF
+difficulty: developing
+effort: 60 minutes
+prereq: c04.l01
+summary: Maintain a used counter and capacity terminator invariant while appending and truncating text, reject overflow before writing, and copy only complete runes so a buffer never ends mid-sequence.
+
+@section Capacity, used length, and the terminator
+A bounded string buffer needs three facts: the storage, its capacity in bytes, and the number of bytes currently used. The invariant is `0 <= used < cap`, `buf[used] == '\0'`, and every append reserves room for both the new bytes and the terminator. Check `n >= cap - used` before appending; equality means the new text plus terminator does not fit.
+
+Appending must not modify the buffer on failure. Compute the requirement first, and only then memmove the bytes and update used. snprint and seprint already enforce a size, but they silently truncate, so callers that need all-or-nothing behavior must verify the returned length or use their own checked append.
+
+UTF-aware truncation is harder: cutting at an arbitrary byte boundary can split a multibyte rune. Copy whole runes only. If the next encoded rune would exceed capacity, stop before it and terminate the destination. Invalid UTF-8 must be reported rather than copied as raw bytes in a document that promises valid text.
+@end
+
+@section Test the boundaries
+Test exact fit, one byte short, empty input, and a multibyte rune at the cut point. A buffer of 10 bytes holding "λx→" uses 2 + 1 + 3 = 6 bytes; adding "12345" needs 6 + 5 + 1 = 12 and must fail without changing the old string. Then add "12" to reach exactly 9 bytes, the largest valid string in a 10-byte buffer.
+
+For truncation, request five runes from "λx→日本語". The function should copy complete runes until the next one does not fit, never a partial lead byte. An invalid sequence should set werrstr with the byte offset and leave a terminated prefix.
+@end
+
+@objectives
+- Maintain a used/capacity/NUL invariant for bounded strings.
+- Reject appends atomically when the result would overflow.
+- Truncate UTF-8 only at rune boundaries.
+- Test exact-fit and malformed-input cases.
+@end
+
+@exercise
+type: check
+title: c04.l02.ex01 - Choose safe operations for fixed and bounded buffers
+text: For each requirement, choose snprint, seprint, smprint, or a checked append helper and explain the decision: (a) build a diagnostic that may be truncated, (b) require all-or-nothing text, (c) return a newly allocated string, (d) append one rune safely. State who owns each result and how overflow is signalled.
+@end
+
+@exercise
+type: build
+title: c04.l02.ex02 - Test append and truncation boundaries
+text: Build c04_l02_utf8.c and add tests for exact fit, one byte short, empty input, and a multibyte rune that would cross the capacity. Verify every rejection preserves the previous bytes and used count, and that a malformed sequence produces a terminated prefix plus a byte-offset error.
+@end
+
+@outcomes
+- You can maintain a bounded string without overflow or lost terminators.
+- You can reject failing appends without corrupting old content.
+- You can truncate UTF-8 at complete-rune boundaries.
+@end
+
+@references
+- man 3 snprint - bounded formatted output and truncation semantics.
+- man 2 utf - chartorune and runetochar.
+- /sys/include/libc.h - string and formatting prototypes.
+@end
+
+@code
+title: Bounded byte appends and UTF-aware truncation
+file: lessons/examples/c04_l02_utf8.c
+lang: Plan 9 C
+desc: c04.l02.utf8 appends several encodings to a fixed buffer, rejects overflow while preserving the old string, and copies complete runes up to a byte cap before reporting malformed trailing input.
+@end

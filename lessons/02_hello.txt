@@ -1,0 +1,90 @@
+P9ACADEMY LESSON 1
+id: c01.l02
+title: A Real Native Hello Program
+course: c01
+course_title: Orientation and the First Native Program
+difficulty: introductory
+effort: 40 minutes
+prereq: c01.l01
+summary: Read the structure of a minimal native program, explain include order, entry point, print output, and exit status, and build a real greeting with meaningful success and failure exits.
+
+@objectives
+- Read the structure of a minimal native program and explain every line of it.
+- Explain include order with <u.h> before <libc.h>, void main, print versus printf, and nil.
+- Distinguish exits(nil) from a nonempty exit status string and verify $status in rc.
+- Build and run a variation that prints UTF text and reports success and failure deliberately.
+@end
+
+@section The smallest complete native program
+A native program is not a fragment that happens to compile. It includes the Plan 9 base header <u.h> first, then <libc.h>, defines a void main function, produces output with print, and ends with exits(nil). Each piece has a reason. <u.h> establishes fundamental types such as uchar, ulong, and Rune so later headers and your own declarations agree with the library. <libc.h> declares the native library functions and constants, including print, exits, getenv, and open.
+
+The entry point is void main. Plan 9 does not use the C convention of returning an integer from main. A program reports success by calling exits(nil) and failure by calling exits with a nonempty status string. If main simply reaches the closing brace, the runtime treats that as success too, but explicit exits makes intent visible and lets early failure paths return a meaningful status.
+@end
+
+@section Include order, output, and nil
+Always put #include <u.h> before #include <libc.h>. The headers are designed as a pair and <libc.h> depends on the basic types from <u.h>. Never include <stdio.h> in native code: print and fprint are declared by <libc.h> and write directly through the native library. print writes to standard output; fprint(2, ...) writes to standard error, where diagnostics belong.
+
+nil is the native null pointer constant. Use it for a missing pointer, a missing environment value, or a success status in exits(nil). Do not assume it is an integer zero when writing pointer tests; compare pointers with nil. Boolean tests can simply write if(p == nil) or if(p != nil) to keep the intent clear.
+@end
+
+@section Print formatting is not printf
+The native formatted print family resembles printf in appearance but is not the C library printf. It supports the usual integer, string, and character verbs, plus native verbs such as %r for the current error string. Width and precision work, and you can install custom verbs later. For now, use simple verbs such as %s, %d, and %% and keep format arguments matched to their verbs. The compiler's format checking depends on declarations and pragmas, so a mismatch is something you should catch by reading the call as well as by building.
+@end
+
+@code
+title: The smallest complete native greeting
+file: lessons/examples/c01_l02_hello.c
+lang: Plan 9 C
+desc: c01.l02.hello includes <u.h> before <libc.h>, defines void main(void), prints one line with print, and terminates with exits(nil). Every line is deliberate and no library beyond the native libc is needed.
+@end
+
+@code
+title: Print the argument count and each argument
+file: lessons/examples/c01_l02_helloargs.c
+lang: Plan 9 C
+desc: c01.l02.helloargs takes the native main signature with int argc and char *argv[], loops from zero to argc - 1, and prints each argument. It does not parse options yet; option macros come in a later lesson.
+@end
+
+@note
+UTF-8 source text is allowed. You can write a string literal containing a UTF rune and print it with %s. Keep the source file valid UTF-8 and confirm your font and terminal can display the result. If a glyph is not visible, verify the bytes are present rather than assuming the program failed.
+@end
+
+@warning
+Returning an integer from main, including return 0, is not the native exit convention. Some compilers may accept it as an extension or warn, but it does not communicate a Plan 9 exit status. Use exits(nil) on success and exits("short-status") on failure, and remember that $status in rc will be the string you passed.
+@end
+
+@section Exit status is a string
+After a program finishes, rc records its exit status in $status. Success is the empty status produced by exits(nil); failure is any nonempty string such as "usage" or "open". Tests in scripts and later lessons rely on this: a command that prints an error but exits with nil has lied about failure. Choose a short, stable status word for each failure mode, and print the detailed diagnostic separately to standard error so the two channels carry different information.
+
+On success, $status is empty and rc regards the command as successful. On failure, $status holds the exact nonempty string. If a program reaches the end of main without exits and the runtime ends it normally, that is also success. Deliberate exits calls make the behavior obvious on every path, including paths added later.
+@end
+
+@section Exercises
+The two exercises below check your reading of the minimal program and ask you to build a variation with two deliberate exit outcomes.
+@end
+
+@exercise
+type: predict
+title: c01.l02.ex01 - Predict output and $status
+text: For each variant, write the exact standard output, any standard error, and $status in rc. Variant A: void main(void) { print("ok\n"); exits(nil); }. Variant B: void main(void) { fprint(2, "cannot continue\n"); exits("bad"); }. Variant C: void main(void) { print("done\n"); }. Variant D: a program that calls exits("ok") after printing nothing. Explain which variants count as success in rc and why the word printed is unrelated to success.
+@end
+
+@exercise
+type: build
+title: c01.l02.ex02 - Add a UTF rune and verify both exit statuses
+text: Modify the greeting program so it prints a line containing a UTF rune (for example U+2605) and accepts an optional literal argument "fail" that makes it print a message to standard error and exit with status "requested". Build it with your native compiler, run the success and failure cases in rc, and record the commands, output, and resulting $status values.
+@end
+
+@outcomes
+- You can explain every line of a minimal native program, including include order, void main, print, nil, and exits.
+- You can choose an appropriate nonempty exit status on failure and verify $status in rc.
+- You can build and run a variation that emits UTF text and reports two distinct exit outcomes.
+@end
+
+@references
+- man 2 print - native formatted output and supported verbs.
+- man 2 exits - process termination and Plan 9 exit status strings.
+- man 1 rc - how rc displays and uses $status.
+- /sys/src/libc/port/print.c and /sys/src/libc/port/exits.c - library sources worth reading beside the manual page.
+- /sys/src/cmd/ - many small native commands that follow the same structure.
+@end

@@ -1,0 +1,85 @@
+P9ACADEMY LESSON 1
+id: c01.l04
+title: Errors Are Values, Strings, and Control Flow
+course: c01
+course_title: Orientation and the First Native Program
+difficulty: introductory
+effort: 45 minutes
+prereq: c01.l03
+summary: Check native return values correctly, understand -1 and nil failure returns, use errstr, %r, werrstr, and sysfatal appropriately, and distinguish expected failure from programmer failure.
+
+@objectives
+- Check native return values correctly, including negative descriptors, nil pointers, short reads, and descriptor zero.
+- Explain ERRMAX and use errstr, %r, and werrstr to preserve and add context to error strings.
+- Distinguish expected failure from programmer failure and choose exits or sysfatal appropriately.
+- Report diagnostics on standard error with truthful nonempty process exit statuses.
+@end
+
+@section Return values are the first line of defence
+In native Plan 9 code, failure is reported by return values. System calls such as open and read return a negative integer on failure; pointer-returning functions return nil. Some interfaces return a count and use zero or a short count to signal end of file, so read the manual page rather than assuming one pattern. Always test the exact documented failure value.
+
+A descriptor is an integer, and zero is a valid descriptor. Checking if(fd <= 0) treats a successful open on standard input or another descriptor-zero case as failure. Check if(fd < 0). Similarly, test pointers against nil rather than treating every false-looking value as missing. For counts, decide separately whether a negative value is an error, zero means end of file, and a short positive read must be handled or looped over.
+
+When a call does fail, the operating system leaves a diagnostic string in the process error buffer. errstr(buf, sizeof buf) copies that string into your buffer. The print verb %r formats the current error string directly. Do not expect errno or perror from POSIX: native libraries do not set a global integer error number.
+@end
+
+@section Consuming and preserving errors
+The error string is shared per process and is overwritten by later failing calls. If you call another library function before reporting an error, the original message may be lost. Use werrstr to format a new message, and include %r to append the preserved underlying reason. Formatting with your own context, such as the filename and operation, turns "file does not exist" into "cannot open /lib/namespace: file does not exist".
+
+Preserving context across an abstraction boundary is a skill. A low-level helper might fail to open a file or read it; before returning -1 it should call werrstr with its own prefix and %r so the caller sees both the layer and the cause. The caller can then decide whether to recover, retry, or add more context. Never return -1 after silently replacing the error string with a generic message, and never discard a negative result just because the helper printed something.
+
+There are two kinds of failure to distinguish. Expected failure is an ordinary outcome, such as a user asking to open a file that does not exist; report it clearly and exit with a nonempty status or recover. Programmer failure is an impossible internal state, such as failing to allocate memory required to continue; sysfatal prints the message and exits immediately. Print diagnostics to standard error with fprint(2, ...), and reserve standard output for the program's real result.
+@end
+
+@code
+title: Report a missing file with its path and preserved error
+file: lessons/examples/c01_l04_openmiss.c
+lang: Plan 9 C
+desc: c01.l04.openmiss takes a path argument, attempts to open it read-only, and on failure prints the path together with %r before exiting with status "open". It also checks argc and exits with status "usage" when the argument is absent.
+@end
+
+@code
+title: Add context to a low-level error without swallowing it
+file: lessons/examples/c01_l04_libraryerr.c
+lang: Plan 9 C
+desc: c01.l04.libraryerr has a readconfig helper that builds a path, opens it, and reads it. On open or read failure it calls werrstr with the helper's context and %r, returns -1, and the caller reports the error and exits with status "readconfig".
+@end
+
+@note
+Checking every return value is not pessimism; it is how native programs stay diagnosable. In particular, read the manual pages for open, read, and any call you use so you know whether failure is < 0, nil, zero, or a short count. A single wrong test can hide an error or reject a valid descriptor.
+@end
+
+@warning
+Using perror, errno, or printf-style assumptions in native code leads to misleading diagnostics or build failures. Also avoid calling exits with nil after printing an error: the shell would see success even though the operation failed. A machine-readable nonempty status plus a detailed message on standard error gives both scripts and humans what they need.
+@end
+
+@section Exercises
+The two exercises below ask you to diagnose unsafe error handling and then build and run the missing-file example against real files and permissions.
+@end
+
+@exercise
+type: check
+title: c01.l04.ex01 - Find incorrect checks and swallowed errors
+text: Explain what is wrong with each fragment and rewrite it in native style: (a) fd = open(path, OREAD); if(fd <= 0) fprint(2, "failed: %r\n"); (b) p = malloc(n); if(!p) return; with no error context; (c) n = read(fd, buf, sizeof buf); close(fd); print("%s", buf); ignoring negative n and termination; (d) fd = open(path, OREAD); if(fd < 0) { close(fd); exits(nil); } (e) a helper opens a file, fails, returns -1 without setting the error, and the caller prints a generic "operation failed".
+@end
+
+@exercise
+type: build
+title: c01.l04.ex02 - Verify success, missing-file, and permission failures
+text: Build the openmiss example natively. Run it on a readable file, on a path that does not exist, and on a file you deliberately make unreadable (or in a directory without search permission). Record the exact standard output, standard error, and $status for each run, and explain where each diagnostic string came from. Confirm that the existing-file run uses a nonzero descriptor correctly and that none of the failing runs exits with nil status.
+@end
+
+@outcomes
+- You can write failures that are actionable and can preserve native error information across an abstraction boundary.
+- You can distinguish descriptor-zero valid results, negative error returns, nil pointer checks, and nonempty exit status strings.
+- You can use errstr, %r, and werrstr deliberately, and choose between recoverable reporting and sysfatal.
+@end
+
+@references
+- man 2 open - descriptor return values and failure conventions.
+- man 2 read - byte counts, short reads, and error returns.
+- man 2 errstr - reading, formatting, and setting the process error string.
+- man 2 sysfatal - printing a fatal diagnostic and exiting.
+- man 2 exits - nonempty failure status strings.
+- /sys/src/libc/9sys/werrstr.c and /sys/src/cmd/ - error-handling idioms in native source.
+@end

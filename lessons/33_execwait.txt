@@ -1,0 +1,67 @@
+P9ACADEMY LESSON 1
+id: c10.l02
+title: Fork, Exec, Wait, and /proc
+course: c10
+course_title: Processes, Namespaces, and Concurrency
+difficulty: developing
+effort: 60 minutes
+prereq: c10.l01
+summary: rfork a child, execl into /bin/echo, wait for malloc'd Waitmsg messages, print pid and status, free each Waitmsg, and read /proc/<pid>/status for the running process.
+
+@section Fork and exec a child
+rfork(RFPROC|RFFDG|RFNAMEG) creates a child with its own process group, file descriptors, and namespace. The child calls execl("/bin/echo", "echo", "hello", nil) and exits with exits("exec-echo") on failure. The parent calls wait(), which returns a malloc'd Waitmsg, prints pid and msg, then frees the message. A second child exits("planned-failure") so the parent can observe a nonzero status.
+
+wm = wait();
+if(wm == nil)
+	sysfatal("wait: %r");
+failed = wm->msg != nil && wm->msg[0] != '\0';
+print("%s: pid=%d failed=%d msg=%s\n", label, wm->pid, failed, status);
+free(wm);
+
+Waitmsg.msg is empty for normal exit and nonempty for exits with a string. free(wm) is mandatory; leaked messages accumulate.
+@end
+
+@section Read /proc status
+Each process has /proc/<pid>/status. Open it with OREAD and read until read returns 0. The file describes state, pc, and priority. Use getpid() to read your own status. Close the descriptor after reading.
+
+Tests confirm the echo child prints its arguments, the parent reports both children with correct failed flags, free is called twice, and /proc/self/status is readable.
+@end
+
+@objectives
+- rfork with RFPROC, RFFDG, and RFNAMEG.
+- execl a native command with null-terminated arguments.
+- wait for and free malloc'd Waitmsg messages.
+- Read /proc/<pid>/status via getpid.
+@end
+
+@exercise
+type: check
+title: c10.l02.ex01 - Predict wait outcomes
+text: For two children, one exiting normally and one calling exits("planned-failure"), state wait's returned pid, whether msg is empty or nonempty for each, what failed is, and why free(wm) must be called after reading msg. Explain what happens if the parent never calls wait.
+@end
+
+@exercise
+type: build
+title: c10.l02.ex02 - Fork, exec echo, and inspect /proc
+text: Build c10_l02_execwait.c, run it, and confirm both children are reaped with pid, failed, and msg printed. Confirm /proc/<pid>/status is opened, read to EOF, and closed. Then add a third child that execl's /bin/true and verify its wait msg is empty and failed is 0.
+@end
+
+@outcomes
+- You can fork and exec native commands.
+- You can reap children and interpret wait messages.
+- You can read /proc status for a live process.
+@end
+
+@references
+- man 2 rfork - process creation flags.
+- man 2 execl / exec - program execution.
+- man 2 wait - reaping and Waitmsg.
+- man 2 proc - /proc file system.
+@end
+
+@code
+title: rfork, execl, wait messages, and /proc status
+file: lessons/examples/c10_l02_execwait.c
+lang: Plan 9 C
+desc: c10.l02.execwait forks two children, execs /bin/echo, waits for malloc'd Waitmsg, prints pid/status, frees each message, and reads /proc/<pid>/status for self.
+@end

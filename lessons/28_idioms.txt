@@ -1,0 +1,59 @@
+P9ACADEMY LESSON 1
+id: c07.l03
+title: rc-Style String Idioms
+course: c07
+course_title: Plan 9 C Dialect and Craftsmanship
+difficulty: intermediate
+effort: 90 minutes
+prereq: c07.l02
+summary: Compare getfields with merge on and off, use gettokens and tokenize correctly, round-trip quotestrdup/unquotestrdup, and handle maxargs truncation in native Plan 9 string splitting.
+
+@section Split by delimiter with or without merging
+getfields(str, args, max, mflag, set) splits on each byte in set. With mflag 0, adjacent delimiters each create an empty field, so `#a##b` split on `#` yields `a`, ``, `b`. With mflag nonzero, delimiter runs are merged into one separator, so `#a##b` yields `a`, `b`. The choice changes field counts and empty-field semantics.
+
+gettokens keeps single quotes around tokens; tokenize removes quotes and folds `''` into a literal `'`. Neither honors backslash escapes, so programs must quote deliberately rather than assume shell-like escaping.
+@end
+
+@section Quote round trip and truncation
+quotestrdup quotes a string so tokenize can recover it exactly; unquotestrdup undoes that quoting. Maxargs truncation returns the number of fields that would have been produced and fills only up to max, so callers must check whether fields were dropped.
+
+A native command parser typically tokenizes the raw line, then validates argument count and types. Quoting preserves spaces inside arguments; tokenizing strips them for processing.
+@end
+
+@objectives
+- Use getfields with mflag 0 and nonzero and compare results.
+- Distinguish gettokens quote retention from tokenize unquoting.
+- Round-trip quotestrdup and unquotestrdup.
+- Detect maxargs truncation.
+@end
+
+@exercise
+type: check
+title: c07.l03.ex01 - Compare splitting modes
+text: Split `#alice#bob##charles###` on `#` with mflag 0 and nonzero, list every field including empties, and state the field count for each mode. Then split `one 'two three' 'Don''t'` with gettokens and tokenize and show which quotes survive.
+@end
+
+@exercise
+type: build
+title: c07.l03.ex02 - Build a quoting-aware splitter
+text: Build c07_l03_idioms.c, exercise all four splitters on the fixture strings, then add a quotestrdup/unquotestrdup round-trip for a string containing spaces and a single quote, verifying recovery. Add a maxargs case with more words than slots and prove truncation returns the would-be count while filling only the available slots. Document each output line exactly.
+@end
+
+@outcomes
+- You can choose merge behavior for delimiter runs.
+- You can preserve or strip quotes deliberately.
+- You can round-trip quoting and detect argument truncation.
+@end
+
+@references
+- /sys/src/libc/9sys/quote.c - native getfields, tokenize, and quote implementations.
+- man 3 getfields - splitting semantics.
+- man 3 tokenize - quote removal and folding.
+@end
+
+@code
+title: getfields, gettokens, tokenize, and rc-style quote helpers
+file: lessons/examples/c07_l03_idioms.c
+lang: Plan 9 C
+desc: c07.l03.idioms compares mflag 0 versus nonzero splitting, gettokens quote retention, tokenize unquoting and `''` folding, quotestrdup/unquotestrdup round-trip, and maxargs truncation.
+@end

@@ -1,0 +1,61 @@
+P9ACADEMY LESSON 1
+id: c10.l04
+title: Project: Typed Channels and alt
+course: c10
+course_title: Processes, Namespaces, and Concurrency
+difficulty: intermediate
+effort: 90 minutes
+prereq: c10.l03
+summary: Use threadmain, proccreate with static-lifetime arguments, typed channels for Job and Result, a buffered finished channel, workers that recv jobs, compute, send results, and stop via sentinel, and main that alternates with alt across CHANSND/CHANRCV/CHANEND arms.
+
+@section Producers, typed channels, and workers
+threadmain starts the program. Two workers are created with proccreate(worker, &workers[i], 8192), where &workers[i] has static lifetime and outlives the async workers. Channels are typed: chancreate(sizeof(Job), 0) and chancreate(sizeof(Result), 0); finished is buffered with chancreate(sizeof(int), 2).
+
+Each worker recv's a Job, treats value < 0 as a stop sentinel, computes a Result, send's it, then sends its id to finished and threadexits. Workers never touch freed memory because the Job values are copied into the channel.
+@end
+
+@section Main alternates with alt
+Main uses Alt arms: two CHANSND job arms (one per worker), one CHANRCV results arm, and CHANEND. It sends jobs while workers are ready, receives results as they arrive, tracks stop tokens, outcomes, and sum, drains remaining results, recv's finished twice, chanfree's all channels, and threadexits(nil).
+
+alt's CHANEND arm terminates the selection loop when no job arms can proceed. This pattern guarantees every channel is freed and every worker exits before main ends.
+@end
+
+@objectives
+- Use threadmain and proccreate with static-lifetime args.
+- Create typed channels for Job and Result.
+- Buffer finished with capacity 2.
+- Implement worker recv/compute/send/threadexits.
+- Select with alt across CHANSND, CHANRCV, and CHANEND.
+- chanfree every channel and threadexits cleanly.
+@end
+
+@exercise
+type: check
+title: c10.l04.ex01 - Trace channel state
+text: With 6 jobs and 2 workers, state the order of job sends, result receives, finished tokens, and the final sum. Explain why CHANEND ends the loop and why &workers[i] must have static lifetime.
+@end
+
+@exercise
+type: project
+title: c10.l04.ex02 - Build and extend the channel pool
+text: Build c10_l04_threads.c, confirm all results and stop tokens are received, then add a third worker and a priority job channel. Verify chanfree is called for every channel, threadexits(nil) ends the program, and no worker leaks after a stop sentinel. Document the send/receive sequence for each worker.
+@end
+
+@outcomes
+- You can coordinate procs with typed channels.
+- You can select across send, receive, and end arms.
+- You can free channels and exit cleanly with no leaks.
+@end
+
+@references
+- man 2 thread - threadmain, proccreate, threadcreate, alt.
+- man 2 chancreate - typed channel creation.
+- /sys/src/libthread - channel and alt implementations.
+@end
+
+@code
+title: threadmain, producer procs, typed channels, and alt
+file: lessons/examples/c10_l04_threads.c
+lang: Plan 9 C
+desc: c10.l04.threads starts threadmain, spawns workers with proccreate, uses typed Job/Result channels and a buffered finished channel, alternates with alt across CHANSND/CHANRCV/CHANEND, chanfrees all channels, and threadexits(nil).
+@end

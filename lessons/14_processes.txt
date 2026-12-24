@@ -1,0 +1,72 @@
+P9ACADEMY LESSON 1
+id: c10.l01
+title: rfork and the Process Resource Model
+course: c10
+course_title: Processes, Namespaces, and Concurrency
+difficulty: advanced
+effort: 70 minutes
+prereq: c09.l01
+summary: Create processes with explicit rfork sharing flags, compare fork with selected flags, and predict how descriptors, environment, namespace, notes, and memory behave after each combination.
+
+@section rfork asks which resources to share
+In Plan 9, rfork creates a child process and takes a flag word that states exactly which resources are copied or shared. RFPROC is required to create a new process. RFFDG copies the file descriptor table so closing a descriptor in one process does not affect the other; without it, the descriptor table is shared. RFNAMEG gives the child a copy of the namespace, while RFENVG copies environment variables and RFNOTEG creates a fresh note group. Memory is copy-on-write by default; RFMEM requests shared memory, which turns ordinary variables into shared state with all the synchronization obligations that implies.
+
+fork is a shorthand combination of common flags, not the primitive itself. Reading rfork calls as an intention list is safer than copying a fork incantation. Ask which resources the child should see independently and which it should share: the descriptor table, the namespace mount tree, environment files, the note group for interrupts, and memory. The flag word then follows from the answer. A child that opens or binds files usually wants RFNAMEG and RFFDG so its namespace and descriptors are private; a shared-memory worker needs RFMEM and explicit synchronization.
+
+The parent receives the child's process id from rfork; the child receives zero. A negative return is an error. If RFNOWAIT is not set, the parent must eventually wait for the child so it does not remain a zombie. If RFNOWAIT is set, the child is not waitable by its parent and must be cleaned up by its own exit path. Read the local man page for the exact flag set and return conventions before writing process code.
+@end
+
+@objectives
+- Create processes with explicit rfork flags and interpret the parent and child return values.
+- Predict descriptor, environment, namespace, note, and memory effects for each flag.
+- Compare rfork with fork and choose flags from desired sharing semantics.
+- Design a process experiment that observes and reports resource differences safely.
+@end
+
+@code
+title: Observe resource behavior across a selected rfork
+file: lessons/examples/c10_l01_rforkmap.c
+lang: Plan 9 C
+desc: c10.l01.rforkmap opens an environment file, forks with RFPROC|RFFDG|RFNAMEG|RFENVG|RFNOTEG, changes a variable in the child, closes the child's descriptor, and prints both sides to show copy-on-write memory and independent descriptor tables.
+@end
+
+@section Design the experiment before the flags
+Start with a question: if the child changes a variable, changes its working directory, opens a file, or closes a descriptor, what should the parent observe? Each observation maps to a flag. The example keeps the flags explicit instead of using fork so the reader can cross out one flag at a time and rerun the experiment. In the child, changing sharedcount from 1 to 99 leaves the parent's copy at 1 because RFPROC copies memory with copy-on-write; closing the inherited descriptor in the child does not close the parent's because RFFDG copied the descriptor table.
+
+Namespaces follow the same logic. RFNAMEG gives the child a copy of the parent's namespace so binds, mounts, or working-directory changes in the child do not leak to the parent. Without RFNAMEG, namespace changes are visible across the shared mount tree, which is useful for a shared service but dangerous for a short-lived worker. Environment values live in files under /env; RFENVG controls whether the child gets a copy of that environment file tree. Notes control interruption: RFNOTEG isolates the child's note group so a delete or hangup sent to one does not hit the other.
+
+Use waitpid or the wait file to collect the child's exit status. If the child exits with a nonempty status string, the parent can report it. If wait fails, inspect the error rather than ignoring it. Processes are cheap in Plan 9, but cleaning up every child and every descriptor remains mandatory.
+@end
+
+@note
+Read man 2 rfork and man 2 fork together. List every flag, write one sentence for what it shares versus copies, and check what RFNOWAIT changes about waiting. Then compare your list with the example's flag combination.
+@end
+
+@warning
+Do not use RFMEM casually: shared memory removes process isolation and requires locks or channels to coordinate access. Do not omit RFFDG when the child will close inherited descriptors unless you genuinely intend to share the descriptor table. Without RFNOTEG, an interrupt in one process can affect related processes, which is rarely what a test wants.
+@end
+
+@exercise
+type: predict
+title: c10_l01.ex01 - Determine visibility of descriptor, environment, and namespace changes
+text: For each scenario, state whether the parent observes the child's change and which rfork flag decides it: (a) the child closes an inherited descriptor; (b) the child changes a global variable; (c) the child binds a new directory at /n/demo; (d) the child sets an environment variable; (e) the child receives an interrupt note; (f) the child exits and the parent checks its status. Then remove RFFDG from the example flags and predict what changes in the printed output.
+@end
+
+@exercise
+type: build
+title: c10_l01.ex02 - Compare observations across isolated fixtures
+text: Build the rforkmap example and run it on 9front. Record the parent and child output. Then create two isolated variants, one with RFNAMEG removed and one with RFMEM added (with no shared writes), and record which observations change. Compare your results with the local fork manual page and write a short table listing each resource, the relevant flags, and the sharing behavior you observed.
+@end
+
+@outcomes
+- You can choose flags from desired sharing semantics instead of copying a fork incantation.
+- You can predict parent/child visibility for descriptors, environment, namespace, notes, and memory.
+- You can design and interpret a safe process-sharing experiment and reap the child properly.
+@end
+
+@references
+- man 2 rfork - process creation flags and parent/child returns.
+- man 2 fork - the common shorthand and how it differs.
+- man 2 wait - collecting child exit status and avoiding zombies.
+- man 2 intro - process namespaces, notes, and environment files.
+@end

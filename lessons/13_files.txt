@@ -1,0 +1,73 @@
+P9ACADEMY LESSON 1
+id: c09.l01
+title: Descriptors, Offsets, and Complete I/O
+course: c09
+course_title: Filesystems and the 9P Data Model
+difficulty: intermediate
+effort: 55 minutes
+prereq: c08.l01
+summary: Manage descriptor lifetimes and file offsets, implement copy, read-exact, and write-all loops that handle short transfers, and distinguish regular files from devices and service files.
+
+@section Descriptors name open files, offsets track position
+A descriptor is a small nonnegative integer that names an open file in the process. Descriptors 0, 1, and 2 are conventionally standard input, output, and error, but they are ordinary descriptors; descriptor zero is valid and must not be treated as failure. open and create return a new descriptor or a negative value on failure, and close releases it. Every successful open must have a matching close on every exit path, including error paths.
+
+For a regular file, the kernel keeps a current offset per open file description. read fetches bytes starting at that offset and advances it by the number of bytes actually returned. write stores bytes at the current offset and advances it. When the same open file description is shared across a fork, both processes share the offset; opening the file twice creates separate offsets. Pipes and devices follow their own semantics, so never assume a read returns the full requested count.
+
+Short transfers are normal. A read may return fewer bytes than requested because the buffer was split, the device delivered a partial message, or a signal interrupted the operation after some data arrived. A write may store fewer bytes than requested when a pipe fills or a device accepts only part of the buffer. A single read or write call is not a promise of completeness; loops that continue until the requested amount is transferred or EOF is reached are required for robust I/O.
+@end
+
+@objectives
+- Manage descriptor lifetimes and close every opened descriptor on all paths.
+- Implement copy, read-exact, and write-all loops that handle short transfers and EOF correctly.
+- Distinguish regular-file offsets from device and pipe behavior.
+- Preserve error context when read, write, or close fails.
+@end
+
+@code
+title: Checked file-descriptor copier with a complete write loop
+file: lessons/examples/c09_l01_fullcopy.c
+lang: Plan 9 C
+desc: c09.l01.fullcopy copies a named source file to a destination using read, writeall, and copyfd. It treats n < 0 as an error, n == 0 as EOF, loops on partial writes, adds context with werrstr, and checks close results before exiting.
+@end
+
+@section Complete I/O and error handling
+The copier separates two concerns. copyfd owns the read loop and calls writeall for each chunk. writeall owns the invariant that bytes 0 through done-1 have been written, and keeps calling write until done reaches n. If write returns zero or a negative count, writeall records the failure with werrstr including how many bytes were already written, then returns -1 to its caller. That context makes a partial write diagnosable instead of hiding it behind a generic failure.
+
+EOF is a normal result, not an error. read returning zero tells copyfd to return success after the final chunk has been fully written. Only n < 0 is an error. close can also fail, especially on buffered or networked descriptors, so check it when output completeness matters. On the failure path, print diagnostics on descriptor 2, keep standard output for whatever the program is supposed to produce, and exit with a nonempty status string.
+
+Because native namespaces are built from file servers, read, write, open, and close reach devices and remote services through the same interface as local disk files. A service file may return data in message-sized chunks or reject a write with an error string. Complete I/O loops that tolerate short transfers and report errors with context therefore work across far more than regular files.
+@end
+
+@note
+Read man 2 open, man 2 read, man 2 write, and man 2 close. Note the difference between current-offset read and positional pread, and check how the manual describes EOF and short transfers for the kinds of files you plan to copy.
+@end
+
+@warning
+Do not assume one read returns the whole file or one write stores the whole buffer. Do not call close twice or close an already-failed descriptor value; a negative descriptor must never be passed to close. And do not overwrite the read error string by calling close before formatting the diagnostic.
+@end
+
+@exercise
+type: trace
+title: c09_l01.ex01 - Update offsets for short transfers
+text: A file contains 10 bytes. A read returns 4 bytes, the next read returns 2, and the final read returns 4, then 0. Trace the current file offset and the buffer contents after each call. Then suppose write accepts only 3 bytes of a 6-byte buffer on the first call and 3 on the second; trace done in writeall and explain what happens if the second write returns -1 and how werrstr reports the partial progress.
+@end
+
+@exercise
+type: build
+title: c09_l01.ex02 - Test empty files, short I/O, closed descriptors, and output failure
+text: Build the fullcopy example and test it on an empty file, a small regular file, and a larger file that forces multiple chunks. Add a unit-style harness for writeall and copyfd using pipes or a test fixture that simulates short transfers, and exercise error paths for a missing input file, an unwritable destination, and a read or write on a closed descriptor. Record the exit status and standard error for each failure and confirm no descriptor is leaked on success.
+@end
+
+@outcomes
+- You can write complete I/O loops that work for more than ideal regular-file reads.
+- You can manage descriptor lifetimes and preserve error context through cleanup.
+- You can explain how offsets, EOF, short reads, and short writes interact.
+@end
+
+@references
+- man 2 open - descriptors, access modes, and failure returns.
+- man 2 read - byte counts, short reads, EOF, and errors.
+- man 2 write - partial writes and error returns.
+- man 2 close - releasing descriptors and checking failures.
+- man 2 readn - helper behavior for complete reads where available.
+@end

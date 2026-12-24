@@ -1,0 +1,68 @@
+P9ACADEMY LESSON 1
+id: c10.l03
+title: Project: Bind, Mount, and Namespace Isolation
+course: c10
+course_title: Processes, Namespaces, and Concurrency
+difficulty: intermediate
+effort: 100 minutes
+prereq: c10.l02
+summary: Create a scratch tree, bind unions with MBEFORE/MAFTER/MREPL and MCREATE, unmount to restore, verify the parent namespace is unchanged, and cover mount(fd, afd, old, flag, aname).
+
+@section Bind flags and union order
+bind(extra, orig, MBEFORE|MCREATE) makes extra visible before orig for lookups, so orig/a.txt is hidden by extra/a.txt while orig/b.txt remains visible. bind with MAFTER|MCREATE appends extra after orig, so creates land in extra. MREPL replaces the existing binding entirely. MCREATE allows creating files in the bound directory.
+
+unmount(nil, orig) removes all bindings on orig and restores the previous view. The parent's namespace is not affected by the child's rforked bind/unmount because namespaces are copied on rfork.
+@end
+
+@section Namespace isolation in a child
+The child rforks with RFPROC|RFFDG|RFNAMEG so its bind/unmount operations are private. It reads a prefix of /lib/namespace to show the inherited state, performs bind and unmount on the scratch tree, and exits. The parent lists orig before and after, verifies /srv and its own view are unchanged, and propagates the child's exit status.
+
+The rc script creates orig/a.txt, orig/b.txt, extra/a.txt, extra/c.txt, runs ./bindtry, removes the fixture files and directories, and exits nonzero on failure.
+@end
+
+@objectives
+- Use bind with MBEFORE, MAFTER, MREPL, and MCREATE.
+- Use unmount(nil, old) to restore a directory's view.
+- Isolate bind operations in an rforked child namespace.
+- Verify the parent namespace is unchanged after child cleanup.
+- Explain mount(fd, afd, old, flag, aname).
+@end
+
+@exercise
+type: check
+title: c10.l03.ex01 - Predict bind and unmount results
+text: Given orig containing a.txt/b.txt and extra containing a.txt/c.txt, state which file is read at orig/a.txt after MBEFORE|MCREATE, what happens to orig/b.txt, where a create of orig/new.txt lands under MAFTER|MCREATE, and what unmount(nil, orig) restores. Explain why the parent's namespace is unaffected.
+@end
+
+@exercise
+type: project
+title: c10.l03.ex02 - Build bindtry and prove namespace isolation
+text: Build c10_l03_bindtry.c and run c10_l03_namespace.rc from the fixture directory. The script creates the scratch tree, runs bindtry, cleans fixture files and directories, and exits nonzero on failure. Confirm orig/a.txt reads extra-a after MBEFORE|MCREATE, orig/b.txt still reads original-b, a create lands in extra under MAFTER|MCREATE, unmount restores orig, and the parent namespace is unchanged. Document each bind result and the cleanup order.
+@end
+
+@outcomes
+- You can bind directories in different orders and modes.
+- You can unmount and restore a previous view.
+- You can keep bind experiments isolated from the parent namespace.
+@end
+
+@references
+- man 2 bind - binding directories and namespaces.
+- man 2 unmount - removing bindings.
+- man 2 mount - mount(fd, afd, old, flag, aname).
+- /sys/src/lib9p - namespace mechanics in Plan 9.
+@end
+
+@code
+title: Bind unions, unmount, and namespace isolation in a child
+file: lessons/examples/c10_l03_bindtry.c
+lang: Plan 9 C
+desc: c10.l03.bindtry reads /lib/namespace, rforks with RFNAMEG, tests MBEFORE|MCREATE, MAFTER|MCREATE with create, unmounts, and verifies the parent view is unchanged.
+@end
+
+@code
+title: Prepare a scratch tree and run bindtry
+file: lessons/examples/c10_l03_namespace.rc
+lang: rc
+desc: c10.l03.namespace creates orig/extra fixture files, runs bindtry, removes fixture files and directories, and propagates failure status.
+@end

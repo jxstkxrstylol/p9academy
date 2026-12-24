@@ -1,0 +1,76 @@
+P9ACADEMY LESSON 1
+id: c05.l03
+title: Project: Growable Vectors and Allocation Tags
+course: c05
+course_title: Pointers and Memory Management
+difficulty: intermediate
+effort: 90 minutes
+prereq: c05.l02
+summary: Implement a growable int vector with len/cap/max limits, grow through a temporary realloc pointer, reject failed or oversized growth without mutating the old vector, tag every allocation and reallocation, and cleanly destroy the vector.
+
+@section Growth policy and atomic failure
+A growable vector starts empty with data == nil and cap == 0. Reserve only what is needed, doubling from 4 up to max. Compute newcap before calling realloc, and capture the result in a temporary so a failure leaves data, len, and cap untouched.
+
+long ncap = cap > 0 ? cap : 4;
+while(ncap < need) {
+	if(ncap > max / 2)
+		ncap = max;
+	else
+		ncap *= 2;
+	break;
+}
+if(ncap < need)
+	ncap = need;
+int *nv = realloc(data, ncap * sizeof *nv);
+if(nv == nil)
+	return -1;	/* old vector intact */
+setrealloctag(nv, getcallerpc(&nv));
+data = nv;
+cap = ncap;
+
+Rejection must preserve old data and capacity. Callers can then retry later or report the failure without losing work.
+@end
+
+@section Ownership and cleanup
+vecinit zeroes the record; vecfree frees data and nils every field. vecpush appends one element after reserving one slot. Every allocation is tagged so leak reports name the caller, not just malloc.
+
+Tests cover pushing until the limit, a rejected push at max, allocation-failure simulation, and verifying that a failed push changes nothing. Destroy frees everything exactly once.
+@end
+
+@objectives
+- Implement reserve, push, destroy, and init for an int vector.
+- Grow via a temporary realloc pointer and keep failures atomic.
+- Enforce max and reject oversize needs before allocation.
+- Tag allocations and reallocations for diagnostics.
+@end
+
+@exercise
+type: check
+title: c05.l03.ex01 - Predict growth and failure states
+text: Starting from cap 0 with max 64, trace push count, cap, and data after: push x4, push x4 more, a rejected push beyond max, and one more successful push. Then describe exactly what an allocation-failure simulation must leave unchanged.
+@end
+
+@exercise
+type: project
+title: c05.l03.ex02 - Build and harden a growable vector
+text: Build c05_l03_grow.c, verify reserve/push/destroy behavior, then add a vecinsert operation that rejects indices beyond len and preserves the vector on reallocation failure. Add a failure-injection hook and prove a failed mid-vector insert keeps len, cap, and all elements unchanged. Document each state transition.
+@end
+
+@outcomes
+- You can grow a typed vector safely through temporary realloc results.
+- You can keep old data and cap intact after any growth failure.
+- You can tag allocations and destroy a vector leak-free.
+@end
+
+@references
+- man 3 realloc - growth and failure semantics.
+- man 3 setrealloctag - tagging reallocated memory.
+- man 3 mallocz - zeroed allocation.
+@end
+
+@code
+title: Growable int vector with limit, tags, and atomic growth
+file: lessons/examples/c05_l03_grow.c
+lang: Plan 9 C
+desc: c05.l03.grow implements init/reserve/push/destroy, grows via temporary realloc, tags every allocation, rejects oversize and failed growth without mutation, and destroys leak-free.
+@end

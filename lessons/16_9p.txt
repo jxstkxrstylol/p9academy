@@ -1,0 +1,74 @@
+P9ACADEMY LESSON 1
+id: c12.l01
+title: 9P2000 Messages and Fcall
+course: c12
+course_title: Advanced Systems Programming and Capstone
+difficulty: advanced
+effort: 85 minutes
+prereq: c11.l01
+summary: Explain client/server message flow for version, attach, walk, open, read, write, clunk, and stat operations, inspect the native Fcall representation, and decode fixture messages with exact bounds checks.
+
+@section Everything is a file, including remote files
+Plan 9 file operations are carried by the 9P2000 protocol. When a program opens or reads a file served by another process, the kernel or a library client translates that request into a sequence of messages sent to the file server. Each message begins with a size field, followed by a type byte, a two-byte tag, and type-specific fields. Requests begin with T and replies with R. A client picks a tag for each request; the server echoes it in the reply so multiple requests can be in flight and matched unambiguously.
+
+A session starts with Tversion and Rversion to negotiate the maximum message size and protocol version. Tattach binds a fid, a small integer chosen by the client, to the root of the served tree. Twalk clones or advances a fid along path components and returns one Qid per component walked; a Qid identifies a file on the server with type, version, and path fields. Topen checks access and prepares the file, Tread and Twrite transfer bytes at explicit offsets, and Tclunk forgets a fid on the server. Stat and wstat query or update metadata.
+
+The native struct Fcall holds both request and reply fields in one tagged union-like record. The conversion helpers convS2M and convM2S translate between wire bytes and Fcall, with the size field framing each message. Use the helper return values and message sizes to validate every buffer: a truncated fixture, an oversized declared length, or an unknown message type must be rejected before any field is trusted. The read9pmsg helper in the protocol library reads one complete framed message from a descriptor and handles the length prefix for you.
+@end
+
+@objectives
+- Explain client/server 9P message flow and identify version, attach, walk, open, read/write, clunk, and stat operations.
+- Relate fids, tags, and Qids to familiar namespace and file operations.
+- Use Fcall and native conversion helpers safely with exact bounds checks.
+- Decode valid, truncated, oversized, wrong-version, and unknown-message fixtures without fabricating protocol data.
+@end
+
+@code
+title: Decode one captured 9P2000 message from a fixture file
+file: lessons/examples/c12_l01_fcalltrace.c
+lang: Plan 9 C
+desc: c12.l01.fcalltrace reads a framed message from a local fixture, checks the declared length against bytes read and the buffer bound, converts it with convM2S, and prints the type name, tag, fid, and selected fields for version and read messages.
+@end
+
+@section Fids, tags, and session state
+A fid is a client-side handle that names a file in the current session. Tattach creates one at the served root; Twalk takes an existing fid and a newfid and walks zero or more name components. Walking zero components with a newfid clones the fid. A short walk reply, with fewer Qids than names requested, is not an error: it reports the deepest component that existed, and the client decides whether to continue or fail. A fid must be clunked when no longer needed so the server can release its state.
+
+Tags are independent of fids. They identify individual requests and allow a client to pipeline several operations. A test trace should show each request's tag echoed in the matching reply. Offsets are explicit in Tread and Twrite messages, which makes file I/O on a 9P server stateless with respect to a file offset: the client supplies the offset each time. That design lets the server handle requests in any order and lets a client read disjoint regions concurrently.
+
+The Fcall structure's fields are only meaningful for the matching message type. For example, offset and count belong to read and write messages, while name and nwname belong to walk. Print only fields valid for the decoded type, and never trust a string or array length from the wire without checking it against the message size. Error replies carry a string in the ename field and use the Rerror type; report that text rather than inventing a generic failure.
+@end
+
+@note
+Read man 5 intro, man 5 version, and the 9P section of the manual covering attach, walk, open, read, write, clunk, stat, and error. Also read man 3 convM2S and man 3 read9pmsg. Capture or construct small valid fixtures locally and decode them with the example rather than relying on memory.
+@end
+
+@warning
+Never decode a message into Fcall and then read fields whose type does not define them. Never trust a declared message size without checking it against the bytes actually available, and never treat a short nwqid reply as a transport error before checking what the walk actually reached. Do not claim compatibility with a protocol version or message type you have not decoded and tested.
+@end
+
+@exercise
+type: trace
+title: c12.l01.ex01 - Assign fid, tag, and Qid state through a session
+text: Starting from an empty session, trace a client that performs Tversion/Rversion with msize 8192, Tattach to fid 0, Twalk from fid 0 to newfid 1 for the single name doc.txt, Topen on fid 1, Tread at offset 0 for 4096 bytes, and Tclunk on fid 1. For each request and reply, write the tag, active fids, returned Qids, and any error condition. Then describe what happens when a walk requests two components and only the first exists.
+@end
+
+@exercise
+type: build
+title: c12.l01.ex02 - Decode valid and malformed fixtures with exact bounds checks
+text: Build the fcalltrace example on 9front and run it on a valid fixture. Then create or adapt fixtures for a truncated message, a message whose declared size exceeds the file, a Tversion with an unexpected version string, and an unknown message type. Confirm the program rejects each bad fixture with a clear diagnostic on standard error and a nonempty exit status, while printing only type-valid fields for valid messages. Record the exact check that caught each failure.
+@end
+
+@outcomes
+- You can relate familiar namespace operations to concrete 9P exchanges.
+- You can trace fid, tag, and Qid state and safely parse protocol data with bounds checks.
+- You can use Fcall conversion helpers without trusting invalid or truncated wire messages.
+@end
+
+@references
+- man 5 intro - overview of the 9P2000 message set.
+- man 5 version - version negotiation and msize.
+- man 5 attach, man 5 walk, man 5 read, man 5 clunk - individual messages.
+- man 3 convM2S - wire-to-Fcall conversion and size validation.
+- man 3 read9pmsg - reading one framed message from a descriptor.
+- /sys/include/fcall.h - Fcall layout, message type constants, and helpers.
+@end

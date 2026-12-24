@@ -1,0 +1,69 @@
+P9ACADEMY LESSON 1
+id: c04.l03
+title: Dynamic Byte Buffers with Explicit Length
+course: c04
+course_title: Arrays, Strings, and UTF
+difficulty: developing
+effort: 70 minutes
+prereq: c04.l02
+summary: Implement a growable byte buffer that tracks length, capacity, and a hard limit, grows through a temporary realloc pointer, preserves old bytes on failure, and counts runes over embedded NUL bytes.
+
+@section A buffer is not a C string
+A general byte buffer stores arbitrary bytes, including NUL. Its length field is authoritative; strlen is not. The record holds a data pointer, a length, a capacity, and a maximum accepted length. Growth doubles capacity while respecting the maximum. The key rule is to assign the result of realloc through a temporary pointer: if realloc fails, the original data pointer and all old bytes must remain valid.
+
+need = len + extra;
+if(need <= cap)
+	return 0;
+nd = realloc(data, newcap);
+if(nd == nil)
+	return -1;		/* data, len, cap unchanged */
+data = nd;
+cap = newcap;
+
+Overflow checks belong before the growth calculation. Reject negative extras, lengths beyond the maximum, and additions where extra > max - len. That style also prevents byte-size multiplication overflows in typed vectors.
+@end
+
+@section Counting runes over bounded bytes
+A byte buffer may end in a partial UTF-8 sequence, so chartorune must not run directly on the tail. Copy at most UTFmax bytes into a temporary NUL-terminated chunk, decode there, and advance by the returned byte length. Count Runeerror with length one as a bad byte rather than a valid rune. Embedded NUL bytes are ordinary content for the buffer and must not stop the scan.
+
+The scan reports both rune and bad-byte counts. It never writes into the buffer, and it never reads beyond len. The surrounding test verifies that a rejected oversize append leaves len, cap, and the first bytes unchanged, and that a later append still succeeds.
+@end
+
+@objectives
+- Maintain data/len/cap/max invariants for arbitrary bytes.
+- Grow through a temporary realloc pointer and preserve old state on failure.
+- Reject overflow before allocation and keep failures atomic.
+- Count runes safely over bounded data that may contain NUL and partial UTF-8.
+@end
+
+@exercise
+type: trace
+title: c04.l03.ex01 - Trace growth and rejection states
+text: Starting with an empty buffer of max 64, trace the length, capacity, and allocation state after appending 5 bytes, 3 multibyte bytes, 10 digits, a rejected 50-byte append, and a final 14-byte append. At each step state whether the data pointer may move and whether the old bytes are guaranteed intact after failure.
+@end
+
+@exercise
+type: build
+title: c04.l03.ex02 - Add bounded insertion and rune counting tests
+text: Build c04_l03_buf.c and add an insert-at-offset operation that rejects offsets beyond len and preserves the buffer on failure. Then add tests for embedded NUL, a partial multibyte tail, malformed bytes, and growth exactly to the maximum. Document the expected rune and bad-byte totals for each fixture.
+@end
+
+@outcomes
+- You can implement a dynamic byte buffer whose failures never corrupt prior data.
+- You can scan arbitrary bounded bytes for runes without C-string assumptions.
+- You can test growth, limits, embedded NUL, and malformed UTF-8 deliberately.
+@end
+
+@references
+- man 3 realloc - allocation growth and failure semantics.
+- man 3 mallocz - zeroed allocation.
+- man 2 utf - bounded rune decoding.
+- /sys/src/libc - native string and allocation implementations.
+@end
+
+@code
+title: Growable byte buffer with atomic failure and rune counting
+file: lessons/examples/c04_l03_buf.c
+lang: Plan 9 C
+desc: c04.l03.buf appends raw bytes, multibyte text, and digits, rejects an oversize append without disturbing old data, and scans the final buffer for rune and malformed-byte counts.
+@end

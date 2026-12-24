@@ -1,0 +1,73 @@
+P9ACADEMY LESSON 1
+id: c06.l01
+title: Structures, Typedefs, and Record Ownership
+course: c06
+course_title: Structures and Data Structures
+difficulty: developing
+effort: 55 minutes
+prereq: c05.l01
+summary: Declare native structures and matching typedefs, distinguish value and pointer semantics, and design create, clone, and destroy contracts that avoid shared ownership or double frees.
+
+@section Records group values, but pointers stay shared
+A structure groups related members into one object. Native style often declares a tag and a typedef side by side: typedef struct Note Note; followed by struct Note { ... };. The tag allows self-reference through a pointer, while the typedef gives the code a short type name. Keep the tag and typedef names consistent so forward declarations in headers match definitions in source files.
+
+A structure assignment copies every member by value. If a member is an integer or a fixed array, the copy owns independent data. If a member is a pointer, the copy duplicates the pointer value, so both structures now point to the same allocation. Mutating or freeing through one copy affects the other. That shallow copy is sometimes useful, but it must be intentional and documented; otherwise it leads to aliasing bugs and double frees.
+
+Ownership answers who allocates, who may mutate, and who frees each allocation. A clear convention is that a record created by notecreate owns its title and body strings, noteclone returns a fully independent record, and notedestroy frees every owned member and then the record itself. Callers passing a record to a helper keep ownership unless the function's name and manual explicitly says it consumes the record.
+@end
+
+@objectives
+- Declare native structures and matching typedefs with clear public and private boundaries.
+- Distinguish value semantics from pointer semantics and identify shared allocations after copying.
+- Design create, clone, and destroy contracts that define ownership and failure cleanup.
+- Reason about alignment and sizeof without assuming field layout details.
+@end
+
+@code
+title: Owned text record with create, clone, and destroy
+file: lessons/examples/c06_l01_record.c
+lang: Plan 9 C
+desc: c06.l01.record defines a Note with two allocated strings and an integer id. notecreate checks every allocation and cleans up partial failure, noteclone produces independent string buffers, and notedestroy releases members before the record.
+@end
+
+@section Shallow copies, deep copies, and failure paths
+A deep copy allocates new storage for every owned member and copies the values into it. In the example, noteclone delegates to notecreate so there is only one place that checks allocation failure and cleans up partial state. If the second string allocation fails, notecreate frees the first string and the record before returning nil. Centralizing construction makes that cleanup reliable across every clone.
+
+Designing create and destroy pairs also simplifies testing. A test can create two records, mutate one, and verify the other is unchanged, then destroy both silently. A shallow copy, by contrast, leaves two records pointing to one allocation: destroying both causes a double free, and destroying only one leaves the other dangling. The safe rule is that every allocated member has exactly one owning record, and every function that changes ownership says so in its name or documentation.
+
+Structures also raise layout questions. sizeof a structure can include padding between members for alignment, so never compute a structure's size by adding member sizes by hand. Use sizeof for allocation and for offsets only through the compiler's own expressions. When a header exposes a structure, changing field order or adding members changes its binary layout; keep private records inside a source file when callers only need pointers.
+@end
+
+@note
+Read man 2 malloc, man 2 free, and man 2 sizeof. Examine a native header that declares a structure and its typedef together, such as draw.h or bio.h, and note whether callers allocate the structure themselves or only hold pointers to it.
+@end
+
+@warning
+Freeing a record with free(n) alone leaks the strings owned by its members, while copying *a = *b and later destroying both causes a double free. Write destroy functions for every owned record and never mix value copies with shared pointer members unless the sharing is explicitly tracked.
+@end
+
+@exercise
+type: trace
+title: c06.l01.ex01 - Identify shared allocations after different copies
+text: Given Note *a created with notecreate("plan", "read", 1);, trace which allocations are shared after each step and mark every pointer that owns an allocation: (a) Note b = *a; (b) Note *c = noteclone(a); (c) b.title = a->title; (d) b.body[0] = 'R'; (e) notedestroy(a). Then list which remaining records are valid, which hold dangling pointers, and which would cause a double free if passed to notedestroy.
+@end
+
+@exercise
+type: build
+title: c06_l01.ex02 - Test independent lifetimes of clones
+text: Build the record example and extend it with an id range check and a noteequal helper that compares two notes by value. Write tests that create a record, clone it, mutate the original, and confirm the clone is unchanged; then destroy the clone and confirm the original remains usable. Add a failure-path test or review that proves notecreate leaves no leaked members when either string allocation fails.
+@end
+
+@outcomes
+- You can copy records without accidental double ownership or hidden sharing.
+- You can write a create/clone/destroy trio with complete failure cleanup and independent lifetimes.
+- You can explain when a structure copy is safe and when it requires a deep copy.
+@end
+
+@references
+- man 2 malloc - allocation and nil failure returns.
+- man 2 free - releasing owned memory exactly once.
+- man 2 sizeof - structure layout and padding.
+- /sys/include/bio.h - native record declarations and ownership patterns.
+- /sys/include/draw.h - tagged structures and public typedefs.
+@end

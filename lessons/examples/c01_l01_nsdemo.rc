@@ -1,0 +1,17 @@
+# c01.l01.nsdemo - annotated rc session notes.
+# Run these commands in an rc shell under rio on your own machine.
+# The output is intentionally not pasted here: it is local to your system.
+
+# Read the namespace description that rio gave this shell.
+cat /lib/namespace
+
+# List the commands visible through the union mounted at /bin.
+ls /bin
+
+# Add /rc/bin to the union.  Later bindings extend what you can reach
+# without erasing earlier entries in /bin.
+bind -a /rc/bin /bin
+
+# Inspect the command search path and the architecture names used by mk.
+echo $path
+echo $objtype $cputype

@@ -1,0 +1,72 @@
+P9ACADEMY LESSON 1
+id: c07.l01
+title: Anonymous Substructures and Native Initializers
+course: c07
+course_title: Plan 9 C Dialect and Craftsmanship
+difficulty: advanced
+effort: 65 minutes
+prereq: c06.l01
+summary: Recognize unnamed substructures and unions, pointer promotion, and native initializer spellings so that system headers and draw.h declarations can be read without mistaking them for ISO C syntax or copying them blindly.
+
+@section Reading promoted members in native structures
+Plan 9 C allows anonymous substructures and unions inside a structure. An unnamed struct member's fields are promoted into the enclosing structure, so given a Box containing an anonymous Point with fields x and y, code can write b.x and b.y directly as well as b.w and b.h. This pattern appears throughout system headers, including graphical types that embed a Point or Rectangle and then add fields around it.
+
+Promotion is convenient but must be read carefully. If two anonymous substructures both contain a member with the same name, an unqualified reference is ambiguous and the compiler rejects it. If a structure is copied by value or converted to a pointer to its first field, the layout matters. Do not assume that an anonymous member is a named member you can refer to as b.point; it has no name. Access it through the promoted field names or through a pointer to the embedded type where the layout is documented to allow it.
+
+Pointer promotion is the other half of the pattern. Given a pointer to a Box, the promoted fields are reached with the ordinary arrow syntax, Box *b; b->x. This is why so much native graphics and file-server code looks compact: a Rectangle or Point is embedded at the start of a larger record, and helpers accept a Point* or Rectangle* without casts. The reader must know which fields come from the embedded record and which belong to the outer one.
+@end
+
+@objectives
+- Recognize unnamed substructures and unions and resolve promoted member access.
+- Identify ambiguous promoted names and layout assumptions before relying on them.
+- Use native compound, designated, and structure-valued initializers accurately.
+- Read common declarations in draw.h and system headers without imposing ISO C assumptions.
+@end
+
+@code
+title: Geometry record with an anonymous Point substructure
+file: lessons/examples/c07_l01_embed.c
+lang: Plan 9 C
+desc: c07.l01.embed declares Box with an anonymous Point leading member, initializes promoted fields with a compound literal and designated initializers, shifts them through a Box pointer, and reads the embedded layout through a Point pointer.
+@end
+
+@section Initializers: native spellings and deliberate use
+Native C supports structure-valued expressions with either the historical spelling or the = form in declarations, and it supports designated initializers for structure members and array indexes. The example uses (Box){ .x = 2, .y = 3, .w = 40, .h = 20 }. Designated initializers zero every unspecified field, which makes them safer than positional lists when a record grows or when field order is unfamiliar.
+
+When porting or reading code, watch for older native spellings that omit the equals sign or use brace forms that ISO compilers reject. Do not mechanically rewrite system headers into ISO C when studying them; first understand what the native compiler accepts on the target. Conversely, when writing portable shared code for this project, prefer the clearest subset that reads the same on both Plan 9 C and C99: explicit field names, braces, and no reliance on obscure extensions.
+
+Initializers are evaluated in context and can expose type mismatches early. A compound literal is an lvalue with automatic storage duration inside a function, so taking its address is valid for the life of the enclosing block. A structure returned from a function is copied by value; if it contains pointers, the ownership rules from the previous lesson still apply. Initialization does not deep-copy anything.
+@end
+
+@note
+Open /sys/include/draw.h and find structures that embed Point, Rectangle, or other records anonymously. For each one, write down which fields are promoted and how a helper taking a pointer to the embedded type could be called. Verify your reading with man 2 draw and the compiler rather than guessing.
+@end
+
+@warning
+Do not assume an anonymous member is at offset zero unless the declaration and documentation put it there, and do not pass a Box* to a function expecting a Point* merely because the fields are promoted. Use an explicit address of the embedded member or a documented conversion, and avoid casts that hide layout mistakes.
+@end
+
+@exercise
+type: predict
+title: c07.l01.ex01 - Resolve promoted members and ambiguous cases
+text: Given struct A { int x; int y; }; struct B { A; int x; int z; }; struct C { int x; int y; }; struct D { C; int z; }; determine which member references are valid and which are ambiguous: (a) B b; b.x; (b) B b; b.y; (c) D d; d.x; (d) D d; d.z; (e) taking the address of an embedded C inside D. Explain the rule you used and how to disambiguate a rejected case without changing the layout.
+@end
+
+@exercise
+type: build
+title: c07_l01.ex02 - Simplify a native record initializer and compare behavior
+text: Write a small program using an embedded geometry record and initialize it once with a positional initializer and once with designated fields. Add a table of test cases covering zero, negative, and offset coordinates, and verify both initializations produce identical promoted fields and identical results after shifting through a pointer. Then remove one designated field and explain which zero-initialized value appears and why.
+@end
+
+@outcomes
+- You can read common native declarations without mistaking them for ISO C syntax.
+- You can resolve promoted members, spot ambiguity, and avoid unjustified layout casts.
+- You can choose clear native initializer forms and explain what unspecified fields receive.
+@end
+
+@references
+- man 2 draw - native graphics types and embedded geometry records.
+- /sys/include/draw.h - anonymous substructures and promoted members in practice.
+- /sys/include/libc.h - native structure and initializer idioms.
+- /sys/src/cmd/ - system source that uses promoted graphical fields.
+@end

@@ -1,0 +1,60 @@
+P9ACADEMY LESSON 1
+id: c02.l03
+title: Compound Literals and Anonymous Structs
+course: c02
+course_title: Values, Types, Operators, and Text
+difficulty: developing
+effort: 60 minutes
+prereq: c02.l02
+summary: Build records with compound literals and anonymous substructures, read promoted members, and avoid silent errors when a temporary literal is taken by address.
+
+@section Compound literals create temporary records
+A compound literal, `(Type){ .member = value }`, builds an unnamed object of the named type and yields its address. Unlike an initialized variable, the temporary lives only until the end of the enclosing block. Compound literals are useful for one-shot arguments, return values, and short-lived geometry values:
+
+Rect r = (Rect){ .min = {1, 2}, .max = {9, 10} };
+area((Rect){ .x = 0, .y = 0, .w = 7, .h = 5 });
+
+The address of a compound literal remains valid within its block, so `mid = &(Point){...}` is legal, but storing that address beyond the block is a dangling pointer.
+@end
+
+@section Anonymous structures promote members
+An unnamed substructure inside a struct promotes its members into the enclosing struct, so `Rect` containing `Point;` can be written as `r.x` and `r.y` without a `r.min.x` qualifier. Unnamed unions similarly expose alternative interpretations of the same storage. Read native headers for these spellings instead of assuming ISO C only.
+@end
+
+@objectives
+- Construct records with compound literals and know their lifetime.
+- Read promoted members of anonymous substructures.
+- Distinguish the active member of an anonymous union.
+- Avoid taking the address of a compound literal beyond its block.
+@end
+
+@exercise
+type: check
+title: c02.l03.ex01 - Predict lifetime and promotion errors
+text: For each code fragment decide whether it compiles, whether it is defined behavior, and whether the pointed-to storage survives: (a) storing `&(Point){...}` in a global; (b) reading `r.x` from an anonymous Point inside Rect; (c) reading `s.u.packed` after writing `s.u.end`; (d) passing a compound literal directly to a function parameter by value. Explain each answer.
+@end
+
+@exercise
+type: build
+title: c02.l03.ex02 - Build a geometry record with anonymous members
+text: Define a shape record that embeds an anonymous Point for position and an anonymous union for either radius or half-size. Fill it with compound literals, print all fields through both member spellings, and verify no address escapes the block that created the literal.
+@end
+
+@outcomes
+- You can create short-lived records with compound literals.
+- You can read promoted members of anonymous substructures.
+- You can recognize active-union-member mistakes and dangling temporary addresses.
+@end
+
+@references
+- /sys/include/draw.h - native anonymous substructure and union spellings.
+- Plan 9 C style guide - designated initializers and compound literals.
+- man 2 draw - Rectangle and Point layout in libdraw.
+@end
+
+@code
+title: Compound literals, anonymous members, and active union fields
+file: lessons/examples/c02_l03_literals.c
+lang: Plan 9 C
+desc: c02.l03.literals builds Rect and Stroke records with compound literals and anonymous members, reads promoted x/y, switches the active union member, and takes the address of a temporary only within its block.
+@end

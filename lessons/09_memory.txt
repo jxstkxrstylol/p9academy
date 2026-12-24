@@ -1,0 +1,72 @@
+P9ACADEMY LESSON 1
+id: c05.l01
+title: Addresses, Indirection, and Lifetime
+course: c05
+course_title: Pointers and Memory Management
+difficulty: developing
+effort: 55 minutes
+prereq: c04.l01
+summary: Read pointer declarations, distinguish pointer value, pointed-to value, and storage lifetime, use output parameters safely, and recognize nil, dangling, and indeterminate pointers without running invalid examples.
+
+@section A pointer is valid only during a lifetime
+A pointer stores an address. The unary & operator takes the address of an object, and * dereferences a pointer to read or write the object it refers to. A declaration such as int *p declares p as a pointer to int; the star belongs to the declarator, not to the base type. Keeping declarations readable makes pointer parameters and return types easier to audit.
+
+Every object has a storage duration. Automatic locals live until their function returns; static objects and globals live for the whole program; heap objects allocated with malloc live until freed. A pointer is valid only while the object it points to still exists and has not been freed. Returning &local from a function produces a dangling pointer: the address value remains, but the storage may be reused immediately. Returning a pointer to a static buffer or heap allocation avoids that bug, at the cost of making ownership rules explicit.
+
+Nil is a special pointer value that points to nothing and must be checked before dereferencing. An uninitialized pointer is indeterminate: it may contain any address, and even reading it is undefined behavior. Initialize pointers to nil or to a real object, check allocation results immediately, and set a pointer to nil after freeing when the variable may still be used or inspected. Printing an address with %p is useful for observing identity, but the numeric value alone says nothing about whether the pointer is safe to use.
+@end
+
+@objectives
+- Read pointer declarations and distinguish pointer value, pointed-to value, and storage lifetime.
+- Identify nil, dangling, indeterminate, and valid pointers before dereferencing.
+- Use pointer parameters for output and mutation while documenting aliasing and ownership.
+- Format pointer values with native output verbs without treating addresses as integers.
+@end
+
+@code
+title: Valid pointers to automatic, static, and heap storage
+file: lessons/examples/c05_l01_lifetimes.c
+lang: Plan 9 C
+desc: c05.l01.lifetimes prints the addresses and values of a local, a static variable, and a heap allocation, mutates them through pointers with bump, and frees the heap object while setting its pointer to nil.
+@end
+
+@section Output parameters and aliasing
+Pointers let a function modify the caller's object or return more than one result. A function such as bump(int *p) or classify(long n, int *kind) takes an address and writes through it. That is a contract: the pointer must be non-nil and must refer to a live object the caller is willing to have modified. Document whether the function reads, writes, or takes ownership, and check return values before using output parameters.
+
+Aliasing happens when two pointers refer to the same object. It is not inherently wrong; swap(int *a, int *b) needs to work even when callers pass two distinct variables, and passing the same address twice is a case worth testing or forbidding in the contract. Hidden aliasing becomes dangerous when a function holds a pointer into a buffer that another call reallocates or frees. Keep lifetimes local and obvious: allocate in one owner, pass borrowed pointers to helpers that do not free them, and free only through the owning pointer.
+
+Never run deliberately invalid pointer examples to "see what happens". Reading or writing a dangling or indeterminate pointer is undefined behavior and may appear to succeed while corrupting memory. Review those cases statically: draw the storage boxes, draw the arrows, and mark the interval during which each arrow is valid.
+@end
+
+@note
+Read man 2 malloc and man 2 free. The allocation size is in bytes, so sizeof *p times the element count is usually clearer than repeating the type name. If the multiplication can overflow or the count comes from input, use a checked calculation before calling malloc.
+@end
+
+@warning
+A freed pointer is not automatically nil, and setting one copy to nil does not clear other copies or aliases. After free(p), set p = nil if p remains in scope, and never dereference pointers that may outlive their storage. Also check malloc for nil before writing through the result.
+@end
+
+@exercise
+type: trace
+title: c05.l01.ex01 - Draw memory at each statement
+text: For the lifetimes example, draw the stack and heap objects at each statement from the declaration of local through the final free. Show which name and which pointer refer to each object, mark when the heap object is alive, and mark the moment the pointer becomes dangling before it is set to nil. Then add a block scope containing another local and explain why its address must not be stored in stackp.
+@end
+
+@exercise
+type: check
+title: c05.l01.ex02 - Classify pointers without running invalid code
+text: Classify each pointer as valid, nil, dangling, or indeterminate at the point of use, and state the fix for every invalid case: (a) int x; int *p = &x; (b) int *p = malloc(sizeof *p); *p = 1; free(p); *p = 2; (c) int *f(void) { int x = 3; return &x; } (d) int *p; if(0) p = malloc(4); *p = 1; (e) int x = 4; int *p = &x; int *q = p; free(p); *q = 5; (f) static int buf[8]; return buf from a function. Do not compile or run the invalid fragments.
+@end
+
+@outcomes
+- You can explain why a pointer is valid for a particular interval, not merely what address it prints.
+- You can choose between automatic, static, and heap storage deliberately and document ownership.
+- You can spot nil, dangling, and indeterminate dereferences before running them.
+@end
+
+@references
+- man 2 malloc - allocation, failure, and zeroed memory.
+- man 2 free - releasing heap storage and avoiding double frees.
+- man 2 print - %p pointer formatting and argument type requirements.
+- /sys/src/libc/ - pointer and allocation idioms in native source.
+@end

@@ -1,0 +1,85 @@
+P9ACADEMY LESSON 1
+id: c01.l05
+title: Project: p9info, an Inspectable Native Command
+course: c01
+course_title: Orientation and the First Native Program
+difficulty: developing
+effort: 90 minutes
+prereq: c01.l04
+summary: Integrate environment access, output, errors, source decomposition, and mk by building p9info, a small native command that reports user, home, object type, and arguments with well-defined missing-environment behavior.
+
+@section Design a command that explains itself
+A useful beginner project is small enough to finish in one sitting and complete enough to exercise every part of the language you have met. p9info prints selected environment entries, the object type of the running binary, and any arguments passed on the command line. It is read-only, deterministic for a fixed environment, and easy to inspect in a manual page or source listing.
+
+Start with the contract rather than the code. Which fields are required? What should happen when an environment entry is missing: print nothing, print an empty value, or print a clear marker? For p9info, a missing entry is printed as "(not set)" so the reader never confuses an absent value with an empty one. Arguments are numbered so an empty argument is still visible.
+
+The command must also choose an exit status policy. Successful inspection exits with nil, which rc reports as the empty string. A usage failure or an impossible I/O failure exits with a short nonempty string such as "usage" or "write", and prints details on standard error. Because p9info has no required arguments beyond an optional list, argc is accepted as-is and no option parsing is needed for the first version.
+
+The project is deliberately decomposed: a small helper prints one named field, main prints the heading and arguments, and a separate rc test script checks normal and edge runs. Keeping the field helper separate makes the missing-value policy easy to change in exactly one place.
+@end
+
+@objectives
+- Integrate environment access, formatted output, error reporting, source decomposition, and an mk build.
+- Define missing-environment behavior explicitly and test both present and absent values.
+- Separate standard output for the report from standard error for diagnostics.
+- Document the command so another beginner can reproduce the build and tests from local files.
+@end
+
+@code
+title: Complete p9info command with explicit missing-value handling
+file: lessons/examples/c01_l05_p9info.c
+lang: Plan 9 C
+desc: c01.l05.p9info prints user, home, objtype, cputype, path, and numbered arguments. The field helper distinguishes a nil value from an empty string, and the program terminates with exits(nil).
+@end
+
+@code
+title: Native rc test script for normal and edge runs
+file: lessons/examples/c01_l05_p9info_tests.rc
+lang: rc
+desc: c01.l05.p9info-tests runs the command with arguments and checks the resulting $status. The check function reports a failure on standard error and exits with the nonempty status fail when a run returns anything other than zero.
+@end
+
+@section Output, errors, and exit status
+Standard output is the report itself. Standard error is reserved for diagnostics about the run: a usage line, a failed write, or a test failure. Keeping the two streams separate lets a caller redirect the report to a file without losing warnings, and lets a test capture errors cleanly.
+
+In native code, print writes to file descriptor 1 and fprint(2, ...) writes to descriptor 2. Both return a count of bytes written on success and a negative value on failure. A robust command checks writes when losing output would matter. For p9info, checking the final flush or the return value of the report path is enough to notice a closed pipe or a full device.
+
+Exit status is a string, not an integer. exits(nil) means success. Any nonempty string makes $status nonempty in the parent shell and tells scripts that something failed. sysfatal is appropriate for unrecoverable internal errors such as malloc failure; a missing environment entry is an ordinary expected condition and must not terminate the program.
+@end
+
+@note
+Read man 2 getenv and man 2 exits before implementing the project. Verify how your target reports a missing variable and whether the returned pointer is owned by the library or the caller. Do not free values returned by getenv.
+@end
+
+@warning
+Do not use printf, fprintf, or getenv from an APE compatibility layer in this course. The native print family, fprint, and getenv from <libc.h> have different formatting verbs, ownership rules, and error behavior. Mixing layers produces confusing build failures and hides the system you are learning.
+@end
+
+@exercise
+type: project
+title: c01.l05.ex01 - Implement p9info and add one verified field
+text: Implement p9info before comparing it with the reference example. Print user, home, objtype, cputype, path, and numbered arguments, with a clear marker for missing entries. Then add one more native environment field you can verify on your machine, explain why it is useful, and write an mkfile that builds the command cleanly. Run it with no arguments, with several arguments including an empty one, and after confirming the expected output, compare your source with the reference and note any difference in structure or error policy.
+@end
+
+@exercise
+type: project
+title: c01.l05.ex02 - Clean build, induced failure, and source walkthrough
+text: Perform a clean build with mk, then induce at least one failure (for example a misspelled header, a missing prototype, or an unwritable output path), record the diagnostic and $status, and repair it. Finally, explain each source line aloud or in notes, including why the field helper distinguishes nil from an empty string and why diagnostics go to file descriptor 2. Confirm that a successful run exits with a nil status and a failing build never leaves a stale executable that looks current.
+@end
+
+@outcomes
+- You have independently produced a native command with source, build rules, diagnostics, and reproducible tests.
+- You can state and verify the command's missing-environment and exit-status behavior.
+- You can explain every source line and every build step, and you can diagnose one induced failure.
+- C02 is unlocked in the recommended route.
+@end
+
+@references
+- man 1 rc - shell syntax, $status, and test idioms.
+- man 1 mk - build rules used by the project mkfile.
+- man 2 getenv - reading native environment entries and missing-value behavior.
+- man 2 print - formatted output to descriptors and buffers.
+- man 2 exits - nil and nonempty exit status strings.
+- man 2 sysfatal - reporting an unrecoverable internal error and exiting.
+- /sys/src/cmd/ - small native commands to compare structure and style.
+@end

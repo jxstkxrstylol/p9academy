@@ -1,0 +1,701 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="P9 Academy Stage 1: complete native 9front Plan 9 C learning application design, curriculum, research, interface specification, and DeepSeek handoff.">
+  <title>P9 Academy — Stage 1 Design Dossier</title>
+  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <style>
+    :root {
+      --paper: #f2f0e9;
+      --paper-2: #e7e9e1;
+      --raised: #fbfaf5;
+      --ink: #202724;
+      --muted: #5b6760;
+      --rule: #b9c1b8;
+      --accent: #176b57;
+      --accent-2: #cbddd1;
+      --amber: #955813;
+      --code: #18201d;
+      --code-ink: #e4eae3;
+      --shadow: rgba(23, 38, 31, .12);
+      --serif: Georgia, 'Times New Roman', serif;
+      --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+      --mono: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    }
+    html[data-theme="dark"] {
+      --paper: #141917;
+      --paper-2: #202724;
+      --raised: #29312d;
+      --ink: #e8ece6;
+      --muted: #a8b2aa;
+      --rule: #435047;
+      --accent: #76caa9;
+      --accent-2: #294a3c;
+      --amber: #e0ad62;
+      --code: #0e1210;
+      --code-ink: #e4eae3;
+      --shadow: rgba(0, 0, 0, .28);
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; background: var(--paper); }
+    body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); -webkit-font-smoothing: antialiased; }
+    button, input, select { font: inherit; }
+    button, a { -webkit-tap-highlight-color: transparent; }
+    button { color: inherit; }
+    a { color: inherit; }
+    ::selection { background: var(--accent); color: var(--paper); }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+    .mono { font-family: var(--mono); }
+    .serif { font-family: var(--serif); }
+    .eyebrow { font: 600 11px/1.3 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); }
+    .shell { width: min(1480px, calc(100% - 64px)); margin: 0 auto; }
+    .top-progress { position: fixed; inset: 0 0 auto; height: 2px; z-index: 100; background: transparent; }
+    .top-progress > span { display: block; height: 100%; width: 100%; transform-origin: left; transform: scaleX(0); background: var(--accent); }
+    .site-header { position: fixed; top: 0; left: 0; right: 0; z-index: 90; border-bottom: 1px solid transparent; transition: background .35s, border-color .35s, transform .35s; }
+    .site-header.scrolled { background: color-mix(in srgb, var(--paper) 92%, transparent); backdrop-filter: blur(18px); border-color: var(--rule); }
+    .header-inner { height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+    .brand { display: flex; align-items: center; gap: 14px; text-decoration: none; }
+    .brand-mark { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--ink); font: 700 13px var(--mono); }
+    .brand-copy { font: 700 12px/1.25 var(--mono); letter-spacing: .08em; }
+    .brand-copy small { display: block; margin-top: 3px; font-weight: 400; color: var(--muted); font-size: 9px; letter-spacing: .14em; }
+    .header-nav { display: flex; gap: 28px; align-items: center; }
+    .header-nav a { position: relative; font: 500 11px var(--mono); letter-spacing: .08em; text-decoration: none; text-transform: uppercase; }
+    .header-nav a::after { content: ''; position: absolute; left: 0; right: 100%; bottom: -7px; height: 1px; background: var(--accent); transition: right .25s; }
+    .header-nav a:hover::after { right: 0; }
+    .theme-toggle { border: 1px solid var(--rule); background: transparent; padding: 9px 12px; font: 600 10px var(--mono); letter-spacing: .08em; cursor: pointer; text-transform: uppercase; }
+    .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+    .hero { min-height: 100svh; position: relative; display: grid; align-items: center; overflow: hidden; padding: 130px 0 70px; isolation: isolate; }
+    .hero-grid { position: absolute; inset: 0; z-index: -3; background-image: linear-gradient(var(--rule) 1px, transparent 1px), linear-gradient(90deg, var(--rule) 1px, transparent 1px); background-size: 80px 80px; opacity: .18; mask-image: linear-gradient(to bottom, black, transparent 92%); }
+    .hero-orbit { position: absolute; z-index: -2; width: min(70vw, 940px); aspect-ratio: 1; right: -19vw; top: -23vw; border: 1px solid var(--rule); border-radius: 50%; animation: orbit 32s linear infinite; }
+    .hero-orbit::before, .hero-orbit::after { content: ''; position: absolute; border: 1px solid var(--rule); border-radius: 50%; inset: 12%; }
+    .hero-orbit::after { inset: 32%; background: color-mix(in srgb, var(--accent-2) 50%, transparent); }
+    @keyframes orbit { to { transform: rotate(360deg); } }
+    .hero-layout { display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(380px, .92fr); gap: 7vw; align-items: center; }
+    .hero-copy { position: relative; z-index: 3; transform: translateY(calc(var(--hero-p, 0) * -5vh)); opacity: calc(1 - var(--hero-p, 0) * .72); }
+    .hero-kicker { display: flex; align-items: center; gap: 14px; margin-bottom: 34px; }
+    .hero-kicker .line { width: 56px; height: 1px; background: var(--accent); transform-origin: left; animation: line-in 1s .15s both; }
+    @keyframes line-in { from { transform: scaleX(0); } }
+    h1 { margin: 0; font: 400 clamp(58px, 7.25vw, 126px)/.87 var(--serif); letter-spacing: -.055em; }
+    .headline-mask { display: block; overflow: hidden; padding: 0 .08em .1em 0; }
+    .headline-mask > span { display: block; transform: translateY(110%) rotate(2deg); animation: headline-in 1.1s cubic-bezier(.16,1,.3,1) forwards; }
+    .headline-mask:nth-child(2) > span { animation-delay: .12s; }
+    .headline-mask:nth-child(3) > span { animation-delay: .24s; }
+    @keyframes headline-in { to { transform: translateY(0) rotate(0); } }
+    h1 em { color: var(--accent); font-weight: 400; }
+    .hero-sub { width: min(590px, 100%); margin: 32px 0 0; color: var(--muted); font-size: clamp(16px, 1.4vw, 20px); line-height: 1.6; animation: soft-in .9s .5s both; }
+    @keyframes soft-in { from { opacity: 0; transform: translateY(24px); } }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; animation: soft-in .9s .65s both; }
+    .btn { display: inline-flex; align-items: center; justify-content: space-between; gap: 28px; min-height: 50px; padding: 0 18px; border: 1px solid var(--ink); background: transparent; color: var(--ink); text-decoration: none; font: 600 11px var(--mono); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; transition: background .25s, color .25s, transform .25s; }
+    .btn:hover { transform: translateY(-2px); background: var(--ink); color: var(--paper); }
+    .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--paper); }
+    .btn.primary:hover { background: var(--ink); border-color: var(--ink); }
+    .hero-note { margin-top: 22px; font: 10px/1.6 var(--mono); color: var(--muted); letter-spacing: .04em; animation: soft-in .9s .75s both; }
+    .document-scene { position: relative; height: min(64vh, 650px); perspective: 1100px; transform-style: preserve-3d; transform: translateY(calc(var(--hero-p, 0) * 14vh)) scale(calc(1 - var(--hero-p, 0) * .16)) rotateX(calc(var(--hero-p, 0) * 12deg)); }
+    .doc-sheet { position: absolute; left: 50%; top: 50%; width: min(370px, 85%); height: 440px; padding: 26px; border: 1px solid var(--rule); background: var(--raised); box-shadow: 0 28px 70px var(--shadow); transform-origin: 50% 100%; transition: background .35s; animation: sheet-in 1.2s cubic-bezier(.16,1,.3,1) both; }
+    .doc-sheet:nth-child(1) { --x: -51%; --y: -48%; --r: -7deg; --z: 0px; animation-delay: .15s; }
+    .doc-sheet:nth-child(2) { --x: -47%; --y: -50%; --r: 4deg; --z: 15px; animation-delay: .23s; }
+    .doc-sheet:nth-child(3) { --x: -50%; --y: -52%; --r: -2deg; --z: 30px; animation-delay: .31s; }
+    .doc-sheet:nth-child(4) { --x: -46%; --y: -50%; --r: 7deg; --z: 45px; animation-delay: .39s; }
+    .doc-sheet:nth-child(5) { --x: -50%; --y: -54%; --r: 0deg; --z: 60px; animation-delay: .47s; }
+    @keyframes sheet-in { from { opacity: 0; transform: translate(-50%, -15%) rotate(12deg) scale(.8); } to { opacity: 1; transform: translate(var(--x), var(--y)) rotate(var(--r)) translateZ(var(--z)); } }
+    .doc-sheet:not(:last-child) .sheet-body { opacity: .25; }
+    .sheet-head { display: flex; justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 18px; font: 10px var(--mono); color: var(--muted); }
+    .sheet-title { margin: 28px 0 20px; font: 400 35px/1 var(--serif); letter-spacing: -.03em; }
+    .sheet-rule { height: 5px; margin: 13px 0; background: var(--paper-2); }
+    .sheet-rule:nth-child(3n) { width: 77%; }
+    .sheet-rule:nth-child(4n) { width: 54%; }
+    .sheet-footer { position: absolute; left: 26px; right: 26px; bottom: 24px; display: flex; justify-content: space-between; font: 9px var(--mono); color: var(--muted); }
+    .hero-stats { position: absolute; left: 0; right: 0; bottom: 26px; }
+    .stat-grid { display: grid; grid-template-columns: repeat(5, 1fr); border-top: 1px solid var(--rule); }
+    .stat { padding: 17px 14px 0 0; border-right: 1px solid var(--rule); }
+    .stat:last-child { border: 0; padding-left: 14px; }
+    .stat:not(:first-child) { padding-left: 14px; }
+    .stat b { display: block; font: 400 25px var(--serif); }
+    .stat span { font: 9px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    main { position: relative; }
+    .section { padding: 130px 0; border-top: 1px solid var(--rule); }
+    .section-head { display: grid; grid-template-columns: .7fr 1.3fr; gap: 50px; align-items: start; margin-bottom: 70px; }
+    .section-number { display: flex; gap: 18px; align-items: center; }
+    .section-number::after { content: ''; width: 70px; height: 1px; background: var(--accent); }
+    h2 { margin: 0; max-width: 900px; font: 400 clamp(42px, 5vw, 78px)/.98 var(--serif); letter-spacing: -.045em; }
+    .section-intro { max-width: 650px; margin: 20px 0 0; color: var(--muted); font-size: 17px; line-height: 1.7; }
+    .reveal { opacity: 0; transform: translateY(70px) rotateX(5deg); transform-origin: top; transition: opacity .9s, transform 1.05s cubic-bezier(.16,1,.3,1); }
+    .reveal.visible { opacity: 1; transform: translateY(0) rotateX(0); }
+    .stagger > * { opacity: 0; transform: translateY(45px); transition: opacity .75s, transform .85s cubic-bezier(.16,1,.3,1); }
+    .visible.stagger > * { opacity: 1; transform: translateY(0); }
+    .visible.stagger > *:nth-child(2) { transition-delay: .07s; }
+    .visible.stagger > *:nth-child(3) { transition-delay: .14s; }
+    .visible.stagger > *:nth-child(4) { transition-delay: .21s; }
+    .visible.stagger > *:nth-child(5) { transition-delay: .28s; }
+    .document-list { border-top: 1px solid var(--ink); }
+    .document-row { display: grid; grid-template-columns: 75px 1.1fr 1.5fr auto; gap: 30px; align-items: center; min-height: 155px; border-bottom: 1px solid var(--rule); transition: background .3s, padding .3s; }
+    .document-row:hover { background: var(--paper-2); padding: 0 20px; }
+    .doc-num { font: 11px var(--mono); color: var(--accent); }
+    .doc-name { margin: 0 0 9px; font: 400 clamp(25px, 2.4vw, 38px) var(--serif); }
+    .doc-role { font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    .doc-desc { max-width: 570px; color: var(--muted); font-size: 14px; line-height: 1.65; }
+    .doc-links { display: flex; gap: 8px; }
+    .text-link { display: inline-flex; gap: 16px; align-items: center; padding: 10px 0; text-decoration: none; font: 600 10px var(--mono); letter-spacing: .08em; text-transform: uppercase; border-bottom: 1px solid var(--ink); }
+    .text-link:hover { color: var(--accent); border-color: var(--accent); }
+    .principle-grid { display: grid; grid-template-columns: repeat(3, 1fr); border: 1px solid var(--rule); }
+    .principle { min-height: 280px; padding: 32px; border-right: 1px solid var(--rule); }
+    .principle:last-child { border: 0; }
+    .principle h3 { margin: 65px 0 16px; font: 400 29px var(--serif); }
+    .principle p { color: var(--muted); line-height: 1.65; font-size: 14px; }
+    .research-band { background: var(--code); color: var(--code-ink); border: 0; }
+    .research-band .eyebrow, .research-band .section-intro { color: #a8b8ae; }
+    .research-band .section-number::after { background: #76caa9; }
+    .research-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 70px; }
+    .fact-list { border-top: 1px solid #46534c; }
+    .fact { display: grid; grid-template-columns: 95px 1fr; gap: 20px; padding: 22px 0; border-bottom: 1px solid #46534c; }
+    .fact-tag { font: 9px var(--mono); color: #76caa9; letter-spacing: .08em; }
+    .fact p { margin: 0; color: #c8d1ca; line-height: 1.6; font-size: 14px; }
+    .reference-list { border-top: 1px solid #46534c; }
+    .reference-list a { display: flex; justify-content: space-between; gap: 20px; padding: 19px 0; border-bottom: 1px solid #46534c; text-decoration: none; font: 12px var(--mono); color: #dbe3dc; }
+    .reference-list a:hover { color: #76caa9; }
+    .reference-list a span:last-child { color: #87988d; }
+    .arch-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+    .module-map { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; }
+    .module-node { text-align: left; min-height: 105px; padding: 18px; background: transparent; border: 1px solid var(--rule); cursor: pointer; transition: background .25s, border-color .25s, transform .25s; }
+    .module-node:hover { transform: translateY(-3px); border-color: var(--accent); }
+    .module-node.active { background: var(--accent); color: var(--paper); border-color: var(--accent); }
+    .module-node b { display: block; margin-bottom: 9px; font: 600 12px var(--mono); }
+    .module-node span { font-size: 12px; line-height: 1.45; opacity: .72; }
+    .module-detail { position: sticky; top: 110px; align-self: start; min-height: 450px; padding: 38px; background: var(--paper-2); border-top: 3px solid var(--accent); }
+    .module-detail h3 { margin: 22px 0; font: 400 40px var(--serif); }
+    .module-detail p { color: var(--muted); line-height: 1.7; }
+    .module-meta { margin-top: 35px; border-top: 1px solid var(--rule); }
+    .module-meta div { display: grid; grid-template-columns: 100px 1fr; gap: 16px; padding: 16px 0; border-bottom: 1px solid var(--rule); font-size: 13px; line-height: 1.5; }
+    .module-meta dt { font: 10px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .module-meta dd { margin: 0; }
+    .course-tools { display: flex; justify-content: space-between; align-items: center; gap: 20px; margin-bottom: 30px; }
+    .filter-group { display: flex; flex-wrap: wrap; gap: 7px; }
+    .filter-btn { padding: 10px 13px; border: 1px solid var(--rule); background: transparent; font: 10px var(--mono); text-transform: uppercase; letter-spacing: .06em; cursor: pointer; }
+    .filter-btn.active, .filter-btn:hover { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+    .search-box { position: relative; min-width: 260px; }
+    .search-box input { width: 100%; padding: 12px 40px 12px 14px; border: 1px solid var(--rule); background: var(--raised); color: var(--ink); font: 12px var(--mono); }
+    .search-box span { position: absolute; right: 14px; top: 13px; color: var(--muted); font: 11px var(--mono); }
+    .course-summary { margin: 0 0 18px; font: 11px var(--mono); color: var(--muted); }
+    .course-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .course-card { position: relative; min-height: 330px; padding: 26px; text-align: left; background: transparent; border: 1px solid var(--rule); cursor: pointer; overflow: hidden; transition: transform .35s, background .35s, border-color .35s; }
+    .course-card::after { content: ''; position: absolute; inset: auto 0 0; height: 4px; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .35s; }
+    .course-card:hover { transform: translateY(-6px); background: var(--raised); border-color: var(--accent); }
+    .course-card:hover::after { transform: scaleX(1); }
+    .course-card .cid { font: 11px var(--mono); color: var(--accent); }
+    .course-card h3 { margin: 45px 0 16px; font: 400 27px/1.05 var(--serif); }
+    .course-card p { color: var(--muted); font-size: 13px; line-height: 1.55; }
+    .course-card .course-foot { position: absolute; left: 26px; right: 26px; bottom: 24px; display: flex; justify-content: space-between; font: 9px var(--mono); color: var(--muted); text-transform: uppercase; }
+    .empty-state { padding: 60px; text-align: center; border: 1px solid var(--rule); color: var(--muted); }
+    dialog { width: min(780px, calc(100% - 32px)); max-height: 85vh; padding: 0; border: 1px solid var(--rule); background: var(--paper); color: var(--ink); box-shadow: 0 40px 100px rgba(0,0,0,.35); opacity: 0; transform: translateY(25px) scale(.98); transition: opacity .3s, transform .35s, overlay .3s allow-discrete, display .3s allow-discrete; }
+    dialog[open] { opacity: 1; transform: translateY(0) scale(1); }
+    @starting-style { dialog[open] { opacity: 0; transform: translateY(25px) scale(.98); } }
+    dialog::backdrop { background: rgba(10,18,14,.72); backdrop-filter: blur(6px); }
+    .dialog-head { display: flex; justify-content: space-between; align-items: start; gap: 30px; padding: 32px; border-bottom: 1px solid var(--rule); }
+    .dialog-head h3 { margin: 8px 0 0; font: 400 34px var(--serif); }
+    .icon-btn { width: 38px; height: 38px; border: 1px solid var(--rule); background: transparent; cursor: pointer; font: 18px var(--mono); }
+    .dialog-body { padding: 10px 32px 30px; overflow: auto; }
+    .lesson-row { display: grid; grid-template-columns: 75px 1fr; gap: 18px; padding: 17px 0; border-bottom: 1px solid var(--rule); font-size: 14px; line-height: 1.45; }
+    .lesson-row span:first-child { font: 10px var(--mono); color: var(--accent); padding-top: 3px; }
+    .dialog-project { margin: 25px 0 10px; padding: 20px; background: var(--paper-2); font-size: 13px; line-height: 1.6; }
+    .milestone-list { border-top: 1px solid var(--ink); }
+    .milestone { border-bottom: 1px solid var(--rule); }
+    .milestone-button { width: 100%; display: grid; grid-template-columns: 80px 1fr auto; gap: 25px; align-items: center; padding: 28px 0; text-align: left; background: transparent; border: 0; cursor: pointer; }
+    .milestone-button .mid { font: 11px var(--mono); color: var(--accent); }
+    .milestone-button h3 { margin: 0; font: 400 27px var(--serif); }
+    .milestone-button .plus { font: 24px var(--mono); transition: transform .35s; }
+    .milestone.open .plus { transform: rotate(45deg); }
+    .milestone-content { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .45s cubic-bezier(.16,1,.3,1); }
+    .milestone.open .milestone-content { grid-template-rows: 1fr; }
+    .milestone-inner { overflow: hidden; }
+    .milestone-columns { display: grid; grid-template-columns: 1fr 1fr; gap: 50px; padding: 0 0 35px 105px; }
+    .milestone-columns h4 { margin: 0 0 12px; font: 10px var(--mono); color: var(--muted); text-transform: uppercase; letter-spacing: .1em; }
+    .milestone-columns p, .milestone-columns li { color: var(--muted); font-size: 13px; line-height: 1.65; }
+    .milestone-columns ul { margin: 0; padding-left: 18px; }
+    .native-spec { display: grid; grid-template-columns: 1fr 1fr; gap: 60px; }
+    .palette { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 28px; }
+    .swatch { height: 110px; padding: 10px; display: flex; align-items: end; font: 8px var(--mono); color: #202724; }
+    .resolution-list { margin-top: 28px; border-top: 1px solid var(--rule); }
+    .resolution { display: grid; grid-template-columns: 110px 1fr; gap: 20px; padding: 16px 0; border-bottom: 1px solid var(--rule); font-size: 13px; }
+    .resolution b { font: 11px var(--mono); color: var(--accent); }
+    .audit-layout { display: grid; grid-template-columns: .7fr 1.3fr; gap: 70px; }
+    .audit-score { position: sticky; top: 120px; align-self: start; }
+    .score-ring { width: 190px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; background: conic-gradient(var(--accent) var(--score, 0%), var(--paper-2) 0); position: relative; margin: 28px 0; }
+    .score-ring::after { content: ''; position: absolute; inset: 9px; background: var(--paper); border-radius: 50%; }
+    .score-ring b { position: relative; z-index: 1; font: 400 42px var(--serif); }
+    .audit-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    .audit-list { border-top: 1px solid var(--ink); }
+    .audit-item { display: grid; grid-template-columns: 28px 1fr; gap: 16px; padding: 20px 0; border-bottom: 1px solid var(--rule); cursor: pointer; }
+    .audit-item input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); }
+    .audit-item b { display: block; margin-bottom: 6px; font-size: 14px; }
+    .audit-item span { color: var(--muted); font-size: 12px; line-height: 1.55; }
+    .audit-item:has(input:checked) b { text-decoration: line-through; color: var(--muted); }
+    .final-cta { position: relative; overflow: hidden; padding: 120px 0; background: var(--accent); color: #f3f1ea; }
+    .final-cta .shell { display: grid; grid-template-columns: 1.3fr .7fr; gap: 60px; align-items: end; }
+    .final-cta h2 { max-width: 900px; }
+    .final-cta p { max-width: 570px; line-height: 1.7; opacity: .8; }
+    .final-cta .btn { border-color: #f3f1ea; color: #f3f1ea; }
+    .final-cta .btn:hover { background: #f3f1ea; color: #176b57; }
+    .final-mark { position: absolute; right: -2vw; top: -120px; font: 400 420px/1 var(--serif); opacity: .08; pointer-events: none; }
+    footer { padding: 40px 0; }
+    .footer-inner { display: flex; justify-content: space-between; gap: 30px; font: 10px/1.6 var(--mono); color: var(--muted); }
+    .footer-inner a { text-decoration: none; color: var(--accent); }
+    .toast { position: fixed; right: 24px; bottom: 24px; z-index: 120; max-width: 360px; padding: 16px 20px; background: var(--ink); color: var(--paper); font: 11px/1.5 var(--mono); transform: translateY(30px); opacity: 0; pointer-events: none; transition: opacity .3s, transform .3s; }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    @media (max-width: 1100px) {
+      .shell { width: min(100% - 40px, 1480px); }
+      .header-nav a { display: none; }
+      .hero-layout { grid-template-columns: 1fr .75fr; gap: 30px; }
+      .document-scene { height: 550px; }
+      .doc-sheet { height: 390px; }
+      .document-row { grid-template-columns: 50px 1fr 1.3fr; padding: 25px 0; }
+      .doc-links { grid-column: 2 / -1; }
+      .document-row:hover { padding: 25px 15px; }
+      .course-grid { grid-template-columns: repeat(2, 1fr); }
+      .milestone-columns { padding-left: 0; }
+    }
+    @media (max-width: 760px) {
+      .shell { width: calc(100% - 28px); }
+      .header-inner { height: 64px; }
+      .brand-copy small { display: none; }
+      .theme-toggle { padding: 8px; }
+      .hero { padding-top: 105px; min-height: 1080px; align-items: start; }
+      .hero-layout { grid-template-columns: 1fr; }
+      h1 { font-size: clamp(56px, 16vw, 84px); }
+      .hero-sub { font-size: 16px; }
+      .document-scene { height: 440px; margin-top: 35px; transform: none; }
+      .doc-sheet { width: 270px; height: 330px; padding: 19px; }
+      .sheet-title { font-size: 26px; margin-top: 20px; }
+      .sheet-footer { left: 19px; right: 19px; }
+      .hero-stats { position: relative; margin-top: 20px; }
+      .stat-grid { grid-template-columns: repeat(3, 1fr); row-gap: 18px; }
+      .stat:nth-child(3) { border-right: 0; }
+      .stat:nth-child(4), .stat:nth-child(5) { padding-top: 14px; border-top: 1px solid var(--rule); }
+      .section { padding: 85px 0; }
+      .section-head { grid-template-columns: 1fr; gap: 25px; margin-bottom: 45px; }
+      h2 { font-size: 48px; }
+      .document-row { grid-template-columns: 35px 1fr; gap: 16px; }
+      .doc-desc, .doc-links { grid-column: 2; }
+      .principle-grid, .research-grid, .arch-layout, .native-spec, .audit-layout, .final-cta .shell { grid-template-columns: 1fr; }
+      .principle { border-right: 0; border-bottom: 1px solid var(--rule); min-height: 230px; }
+      .principle h3 { margin-top: 35px; }
+      .research-grid, .arch-layout, .native-spec, .audit-layout { gap: 45px; }
+      .module-detail, .audit-score { position: static; }
+      .course-tools { flex-direction: column; align-items: stretch; }
+      .search-box { min-width: 0; }
+      .course-grid { grid-template-columns: 1fr; }
+      .course-card { min-height: 285px; }
+      .milestone-button { grid-template-columns: 45px 1fr auto; gap: 12px; }
+      .milestone-button h3 { font-size: 23px; }
+      .milestone-columns { grid-template-columns: 1fr; gap: 20px; }
+      .final-cta { padding: 85px 0; }
+      .footer-inner { flex-direction: column; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+      .hero-copy, .document-scene { transform: none !important; opacity: 1 !important; }
+      .reveal, .stagger > * { opacity: 1; transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="top-progress" aria-hidden="true"><span id="scrollProgress"></span></div>
+  <header class="site-header" id="siteHeader">
+    <div class="shell header-inner">
+      <a class="brand" href="#top" aria-label="P9 Academy Stage 1 home">
+        <span class="brand-mark">P9</span>
+        <span class="brand-copy">ACADEMY<small>STAGE 1 / DESIGN DOSSIER</small></span>
+      </a>
+      <nav class="header-nav" aria-label="Page navigation">
+        <a href="#documents">Documents</a>
+        <a href="#curriculum">Curriculum</a>
+        <a href="#roadmap">Roadmap</a>
+        <a href="#audit">Audit</a>
+        <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle dark theme">Dark</button>
+      </nav>
+    </div>
+  </header>
+
+  <section class="hero" id="top">
+    <div class="hero-grid" aria-hidden="true"></div>
+    <div class="hero-orbit" aria-hidden="true"></div>
+    <div class="shell hero-layout">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="line"></span><span class="eyebrow">Native 9front · Plan 9 C · Offline first</span></div>
+        <h1>
+          <span class="headline-mask"><span>Understand</span></span>
+          <span class="headline-mask"><span>the whole</span></span>
+          <span class="headline-mask"><span><em>system.</em></span></span>
+        </h1>
+        <p class="hero-sub">A complete, implementation-ready design for a native Plan 9 C learning application. Five connected documents. Seventy-two real lessons. No invented APIs, no shallow shortcuts, no source code before its stage.</p>
+        <div class="hero-actions">
+          <a class="btn primary" href="SPEC.md" target="_blank" rel="noopener">Read master spec <span>↗</span></a>
+          <a class="btn" href="DEEPSEEK_HANDOFF.md" target="_blank" rel="noopener">Stage 2 handoff <span>↗</span></a>
+        </div>
+        <p class="hero-note">DOCUMENT DELIVERY ONLY — This companion is not the P9 Academy runtime and not a proposed HTML interface.</p>
+      </div>
+      <div class="document-scene" id="documentScene" aria-label="Five design documents arranged as a stack">
+        <article class="doc-sheet"><div class="sheet-head"><span>01 / RESEARCH</span><span>V9F</span></div><div class="sheet-body"><h2 class="sheet-title">Research<br>Notes</h2><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div></div><div class="sheet-footer"><span>30 references</span><span>P9 / 9front</span></div></article>
+        <article class="doc-sheet"><div class="sheet-head"><span>02 / INTERFACE</span><span>LIBDRAW</span></div><div class="sheet-body"><h2 class="sheet-title">Native<br>UI Spec</h2><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div></div><div class="sheet-footer"><span>640 × 480 → 1920 × 1080</span><span>RIO</span></div></article>
+        <article class="doc-sheet"><div class="sheet-head"><span>03 / SYLLABUS</span><span>72 LESSONS</span></div><div class="sheet-body"><h2 class="sheet-title">Curriculum</h2><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div></div><div class="sheet-footer"><span>12 projects</span><span>C01—C12</span></div></article>
+        <article class="doc-sheet"><div class="sheet-head"><span>04 / HANDOFF</span><span>M1 GATE</span></div><div class="sheet-body"><h2 class="sheet-title">DeepSeek<br>Handoff</h2><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div></div><div class="sheet-footer"><span>Build · test · stop</span><span>STAGE 2</span></div></article>
+        <article class="doc-sheet"><div class="sheet-head"><span>05 / MASTER</span><span>SPEC.MD</span></div><div class="sheet-body"><h2 class="sheet-title">System<br>Specification</h2><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div><div class="sheet-rule"></div></div><div class="sheet-footer"><span>16 normative sections</span><span>REV / 01</span></div></article>
+      </div>
+    </div>
+    <div class="hero-stats">
+      <div class="shell stat-grid">
+        <div class="stat"><b>05</b><span>Complete documents</span></div>
+        <div class="stat"><b>72</b><span>Specified lessons</span></div>
+        <div class="stat"><b>12</b><span>Practical projects</span></div>
+        <div class="stat"><b>07</b><span>Gated milestones</span></div>
+        <div class="stat"><b>10</b><span>M1 seed lessons</span></div>
+      </div>
+    </div>
+  </section>
+
+  <main>
+    <section class="section" id="documents">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">01 / Deliverables</div></div><div><h2>Five documents.<br>One coherent system.</h2><p class="section-intro">Each file opens directly and works offline as plain Markdown. Together they define research evidence, architecture, learning content, native interaction, implementation order, and acceptance tests.</p></div></div>
+        <div class="document-list reveal stagger">
+          <article class="document-row"><span class="doc-num">DOC / 01</span><div><h3 class="doc-name">SPEC.md</h3><span class="doc-role">Master technical specification</span></div><p class="doc-desc">Architecture decisions, module contracts, content and A/B state formats, real exercise execution, project tree, build rules, seven milestones, tests, and risks.</p><div class="doc-links"><a class="text-link" href="SPEC.md" target="_blank" rel="noopener">Read <span>↗</span></a><a class="text-link" href="SPEC.md" download>Save <span>↓</span></a></div></article>
+          <article class="document-row"><span class="doc-num">DOC / 02</span><div><h3 class="doc-name">CURRICULUM.md</h3><span class="doc-role">Complete native C syllabus</span></div><p class="doc-desc">Twelve courses and seventy-two lesson records with prerequisites, objectives, explanation topics, example descriptions, exercises, outcomes, and native projects.</p><div class="doc-links"><a class="text-link" href="CURRICULUM.md" target="_blank" rel="noopener">Read <span>↗</span></a><a class="text-link" href="CURRICULUM.md" download>Save <span>↓</span></a></div></article>
+          <article class="document-row"><span class="doc-num">DOC / 03</span><div><h3 class="doc-name">UI_SPEC.md</h3><span class="doc-role">Native libdraw interface</span></div><p class="doc-desc">Metric-driven geometry, six test resolutions, palette and typography, every screen and state, keyboard/mouse maps, transitions, clipping options, and native resource ownership.</p><div class="doc-links"><a class="text-link" href="UI_SPEC.md" target="_blank" rel="noopener">Read <span>↗</span></a><a class="text-link" href="UI_SPEC.md" download>Save <span>↓</span></a></div></article>
+          <article class="document-row"><span class="doc-num">DOC / 04</span><div><h3 class="doc-name">DEEPSEEK_HANDOFF.md</h3><span class="doc-role">Implementation instructions</span></div><p class="doc-desc">A self-contained Stage 2 assignment with target probes, ten-lesson seed package, five work packages, native build rules, test matrix, explicit stop gate, and report template.</p><div class="doc-links"><a class="text-link" href="DEEPSEEK_HANDOFF.md" target="_blank" rel="noopener">Read <span>↗</span></a><a class="text-link" href="DEEPSEEK_HANDOFF.md" download>Save <span>↓</span></a></div></article>
+          <article class="document-row"><span class="doc-num">DOC / 05</span><div><h3 class="doc-name">RESEARCH_NOTES.md</h3><span class="doc-role">Evidence and unresolved questions</span></div><p class="doc-desc">Verified compiler, C dialect, memory, file, process, namespace, libdraw, font, and input behavior with thirty references and prioritized on-target experiments.</p><div class="doc-links"><a class="text-link" href="RESEARCH_NOTES.md" target="_blank" rel="noopener">Read <span>↗</span></a><a class="text-link" href="RESEARCH_NOTES.md" download>Save <span>↓</span></a></div></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="decisions">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">02 / Technical decisions</div></div><div><h2>Small enough to learn.<br>Strong enough to finish.</h2><p class="section-intro">The design deliberately avoids a late architecture rewrite. Channel input is present from the vertical slice, while storage and content stay ordinary, inspectable text.</p></div></div>
+        <div class="principle-grid reveal stagger">
+          <article class="principle"><span class="eyebrow">AD—02 / Event core</span><h3>One proc draws.<br>Channels coordinate.</h3><p><span class="mono">threadmain</span>, mouse/keyboard/resize channels, and <span class="mono">alt</span> form the core from M1. Real exercise workers can join later without replacing the UI loop.</p></article>
+          <article class="principle"><span class="eyebrow">AD—04 / Content</span><h3>Files, not<br>a framework.</h3><p>Versioned UTF-8 records hold courses and lessons. Real C examples remain real <span class="mono">.c</span> files. No database, network service, markup engine, or generator is required.</p></article>
+          <article class="principle"><span class="eyebrow">AD—06 / State</span><h3>Progress must<br>be truthful.</h3><p>Completion is explicit. Dashboard values derive from installed lessons and actual records. Alternating validated snapshots preserve a prior good generation after interrupted writes.</p></article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section research-band" id="research">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">03 / Research standard</div></div><div><h2>Facts have sources.<br>Gaps stay visible.</h2><p class="section-intro">Current 9front manuals and source lead. Bell Labs papers supply rationale. Historical type widths, wheel details, cleanup semantics, and process cancellation remain target-verification items rather than guesses.</p></div></div>
+        <div class="research-grid">
+          <div class="fact-list reveal">
+            <div class="fact"><span class="fact-tag">[V9F]</span><p>Architecture tools include <span class="mono">6c/6l</span> for amd64 and <span class="mono">8c/8l</span> for 386; <span class="mono">/$objtype/mkfile</span> supplies native build variables.</p></div>
+            <div class="fact"><span class="fact-tag">[V9F]</span><p><span class="mono">initdraw</span> establishes display, screen, and font globals; resize requires <span class="mono">getwindow(display, Refnone)</span> and a full layout rebuild.</p></div>
+            <div class="fact"><span class="fact-tag">[VP9]</span><p>The native compiler accepts an ANSI C89-derived dialect with prototypes, a simplified preprocessor, UTF text, native extensions, and a different library model.</p></div>
+            <div class="fact"><span class="fact-tag">[OPEN]</span><p>Current Rune representation, wheel constants, controller close behavior, clipping strategy, and child-group cancellation must be checked on the installed 9front revision.</p></div>
+            <a class="text-link" href="RESEARCH_NOTES.md" target="_blank" rel="noopener" style="margin-top:25px;color:#76caa9;border-color:#76caa9">Read all research notes <span>↗</span></a>
+          </div>
+          <div class="reference-list reveal">
+            <a href="https://man.9front.org/1/2c" target="_blank" rel="noopener"><span>2c(1) — native C compilers</span><span>9front ↗</span></a>
+            <a href="https://man.9front.org/1/mk" target="_blank" rel="noopener"><span>mk(1) — build files and rc recipes</span><span>9front ↗</span></a>
+            <a href="https://man.9front.org/2/graphics" target="_blank" rel="noopener"><span>graphics(2) — display and windows</span><span>9front ↗</span></a>
+            <a href="https://man.9front.org/2/draw" target="_blank" rel="noopener"><span>draw(2) — images and text</span><span>9front ↗</span></a>
+            <a href="https://wiki.9front.org/programming-gui" target="_blank" rel="noopener"><span>Native threaded GUI tutorial</span><span>9front ↗</span></a>
+            <a href="https://9p.io/sys/doc/comp.html" target="_blank" rel="noopener"><span>How to Use the Plan 9 C Compiler</span><span>Bell Labs ↗</span></a>
+            <a href="https://9p.io/sys/doc/9.html" target="_blank" rel="noopener"><span>Plan 9 from Bell Labs</span><span>Paper ↗</span></a>
+            <a href="https://plan9.io/sys/doc/prog4.html" target="_blank" rel="noopener"><span>Fourth-release programming changes</span><span>Paper ↗</span></a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">04 / Architecture</div></div><div><h2>Every boundary<br>has a job.</h2><p class="section-intro">Select a subsystem to inspect its responsibility, dependencies, and communication contract. Models never depend on views; native drawing stays outside parsers and grading logic.</p></div></div>
+        <div class="arch-layout">
+          <div class="module-map reveal" id="moduleMap" role="list" aria-label="Architecture modules"></div>
+          <aside class="module-detail reveal" id="moduleDetail" aria-live="polite"></aside>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="curriculum">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">05 / Curriculum</div></div><div><h2>From first build<br>to a real 9P service.</h2><p class="section-intro">The browser below contains every lesson title from the normative syllabus. Filter the curriculum, then select a course to inspect its complete sequence and practical outcome.</p></div></div>
+        <div class="course-tools reveal">
+          <div class="filter-group" role="group" aria-label="Filter courses">
+            <button class="filter-btn active" data-filter="all" type="button">All 12</button>
+            <button class="filter-btn" data-filter="foundation" type="button">C foundations</button>
+            <button class="filter-btn" data-filter="native" type="button">Native practice</button>
+            <button class="filter-btn" data-filter="systems" type="button">Systems</button>
+          </div>
+          <label class="search-box"><span class="sr-only" style="position:absolute;left:-9999px">Search lessons</span><input id="courseSearch" type="search" placeholder="Search 72 lessons…" autocomplete="off"><span>/</span></label>
+        </div>
+        <p class="course-summary" id="courseSummary" aria-live="polite"></p>
+        <div class="course-grid" id="courseGrid"></div>
+      </div>
+    </section>
+
+    <section class="section" id="roadmap">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">06 / Delivery</div></div><div><h2>Vertical slice first.<br>Evidence at every gate.</h2><p class="section-intro">DeepSeek is authorized to implement M1 only, then stop for review. Later features arrive with real behavior and tests—not disabled menu items and optimistic progress screens.</p></div></div>
+        <div class="milestone-list reveal" id="milestoneList"></div>
+      </div>
+    </section>
+
+    <section class="section" id="interface">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">07 / Native interface</div></div><div><h2>Designed around<br>fonts and rectangles.</h2><p class="section-intro">No HTML mockup is proposed for the native product. The interface specification maps directly to libdraw images, measured text, native geometry, rio resize events, and channel-driven input.</p></div></div>
+        <div class="native-spec">
+          <div class="reveal"><span class="eyebrow">PROPOSED PALETTE / 0xRRGGBBAA</span><div class="palette"><div class="swatch" style="background:#f3f1ea">PAPER</div><div class="swatch" style="background:#e7e9e1">PANEL</div><div class="swatch" style="background:#176b57;color:#f3f1ea">ACCENT</div><div class="swatch" style="background:#18201d;color:#e4eae3">CODE</div></div><p class="section-intro">Light paper is the default. Dark instrument and high contrast use the same roles. State is always expressed in words as well as color. System fonts are measured; no bitmap scaling or guessed font path is required.</p><a class="text-link" href="UI_SPEC.md" target="_blank" rel="noopener">Open native UI specification <span>↗</span></a></div>
+          <div class="reveal"><span class="eyebrow">REQUIRED TEST MATRIX</span><div class="resolution-list"><div class="resolution"><b>1920×1080</b><span>Wide shell, navigation rail, contextual outline</span></div><div class="resolution"><b>1440×900</b><span>Wide reflow and measured prose constraints</span></div><div class="resolution"><b>1280×800</b><span>Wide/medium transition with large-font checks</span></div><div class="resolution"><b>1024×768</b><span>Medium navigation and inline context</span></div><div class="resolution"><b>800×600</b><span>Compact top routes and separate secondary panels</span></div><div class="resolution"><b>640×480</b><span>Primary reading, Back, scroll, and Quit remain usable</span></div></div><p class="section-intro">An additional Tiny safeguard handles windows below 480×320 without demanding a resize. All hit rectangles are rebuilt after <span class="mono">getwindow</span>.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id="audit">
+      <div class="shell">
+        <div class="section-head reveal"><div><div class="section-number eyebrow">08 / Review workspace</div></div><div><h2>Check the design.<br>Keep the evidence.</h2><p class="section-intro">This local checklist supports the cross-document review and later independent audit. Your selections persist in this browser. Export creates a real Markdown review record; nothing is uploaded.</p></div></div>
+        <div class="audit-layout">
+          <aside class="audit-score reveal"><span class="eyebrow">REVIEW COMPLETION</span><div class="score-ring" id="scoreRing"><b id="scoreText">0/12</b></div><p class="section-intro" id="auditStatus">Twelve checks remain. These are review marks, not claims that native implementation tests have run.</p><div class="audit-actions"><button class="btn primary" id="exportAudit" type="button">Export review <span>↓</span></button><button class="btn" id="resetAudit" type="button">Reset</button></div></aside>
+          <div class="audit-list reveal" id="auditList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="final-cta">
+      <span class="final-mark" aria-hidden="true">9</span>
+      <div class="shell reveal"><div><span class="eyebrow" style="color:#d7e7dc">STAGE 1 COMPLETE / STOP HERE</span><h2 style="margin-top:22px">The next move is a working native vertical slice.</h2><p>Ten complete seed lessons. A real libdraw window. Working navigation and offline content. Clean resize and exit. Actual 9front tests. Then stop for independent review.</p></div><div><a class="btn" href="DEEPSEEK_HANDOFF.md" target="_blank" rel="noopener">Open DeepSeek instructions <span>↗</span></a></div></div>
+    </section>
+  </main>
+
+  <footer><div class="shell footer-inner"><span>P9 ACADEMY / STAGE 1 DESIGN DOSSIER<br>Native target: 9front · Plan 9 C · libdraw</span><span>Documents: <a href="SPEC.md">SPEC</a> · <a href="CURRICULUM.md">CURRICULUM</a> · <a href="UI_SPEC.md">UI</a> · <a href="DEEPSEEK_HANDOFF.md">HANDOFF</a> · <a href="RESEARCH_NOTES.md">RESEARCH</a><br>No P9 Academy application source generated in Stage 1.</span></div></footer>
+
+  <dialog id="courseDialog" aria-labelledby="dialogTitle"><div class="dialog-head"><div><span class="eyebrow" id="dialogEyebrow"></span><h3 id="dialogTitle"></h3></div><button class="icon-btn" id="closeDialog" type="button" aria-label="Close course details">×</button></div><div class="dialog-body" id="dialogBody"></div></dialog>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    const courses = [
+      { id:'C01', group:'foundation', title:'Orientation and the First Native Program', project:'p9info — build, run, inspect, and explain a native command', outcome:'Native environment, compiler/loader, mk, diagnostics, and reproducible tests.', lessons:['Plan 9 Is a Different Programming Environment','A Real Native Hello Program','Compilers, Objects, Loaders, and mk','Errors Are Values, Strings, and Control Flow','Project: p9info, an Inspectable Native Command'] },
+      { id:'C02', group:'foundation', title:'Values, Types, Operators, and Text', project:'unitq — a checked value converter', outcome:'Native types, checked arithmetic, flags, numeric boundaries, and formatting.', lessons:['Native Scalar Types and Representation','Integer Conversion, Limits, and Checked Arithmetic','Operators, Bit Masks, and Native Flags','Floating Point, Characters, and Exact Comparisons','Project: unitq, a Checked Value Converter'] },
+      { id:'C03', group:'foundation', title:'Control Flow and Functions', project:'bytecount — a modular text statistics command', outcome:'Control flow, short I/O, prototypes, options, recursion, and module tests.', lessons:['Conditions, Truth, and Deliberate Branches','Loops, Bounds, and Termination','Functions, Prototypes, and Module Boundaries','Native Command-Line Arguments','Recursion, Decomposition, and Testable Logic','Project: bytecount, a Modular Text Statistics Command'] },
+      { id:'C04', group:'foundation', title:'Arrays, Strings, and UTF', project:'runetable — a rune-aware table utility', outcome:'Bounded arrays, native strings, UTF decoding, token ownership, and line loading.', lessons:['Arrays, Indexes, and Compile-Time Extents','Native Strings and Bounded Construction','Runes, UTF, and Character-Oriented Iteration','Fields, Tokens, and Ownership During Parsing','Lines, Dynamic Text, and Array/Buffer Boundaries','Project: runetable, a Rune-Aware Table Utility'] },
+      { id:'C05', group:'native', title:'Pointers and Memory Management', project:'p9buf — a tested growable buffer', outcome:'Addresses, lifetimes, ownership, growth, allocation failure, and native diagnostics.', lessons:['Addresses, Indirection, and Lifetime','Pointer Arithmetic and Array Relationships','Allocation, Zeroing, and Ownership','Reallocation and Growable Arrays','Memory Diagnostics and Defensive Interfaces','Project: p9buf, a Tested Growable Buffer'] },
+      { id:'C06', group:'native', title:'Structures and Data Structures', project:'recordex — a native record index', outcome:'Owned records, linked lists, vectors, ID tables, callbacks, and stable identity.', lessons:['Structures, Typedefs, and Record Ownership','Linked Lists and Self-Referential Structures','Dynamic Arrays of Records','Hash Tables and Native Key Design','Function Pointers and Narrow Generic Interfaces','Project: recordex, a Native Record Index'] },
+      { id:'C07', group:'native', title:'Plan 9 C Dialect and Craftsmanship', project:'nativefmt — a readability and reliability refactor', outcome:'Native extensions, pragmas, style, cross-file contracts, and format checking.', lessons:['Anonymous Substructures and Native Initializers','The Native Preprocessor and Compiler Pragmas','Native Style, API Shape, and System-Source Reading','Cross-File Contracts, Headers, and Format Checking','Project: nativefmt, a Readability and Reliability Refactor'] },
+      { id:'C08', group:'native', title:'Native Libraries and Robust Program Design', project:'logsieve — a buffered native filter', outcome:'Native print, bio, robust parsing, custom format verbs, and regular expressions.', lessons:['The Native Print Family in Practice','Buffered I/O with bio','Robust Numeric and Record Parsing','Custom Format Verbs with fmtinstall','Native Regular Expressions and Stream Matching','Project: logsieve, a Buffered Native Filter'] },
+      { id:'C09', group:'systems', title:'Filesystems and the 9P Data Model', project:'nswalk — a native tree and metadata inspector', outcome:'Descriptors, complete I/O, creation, positional I/O, Dir, Qids, and directories.', lessons:['Descriptors, Offsets, and Complete I/O','Open, Create, Permissions, and Removal','Seeking and Positional I/O','Dir, Qids, and File Metadata','Directory Reads, Trees, Unions, and Namespaces','Project: nswalk, a Native Tree and Metadata Inspector'] },
+      { id:'C10', group:'systems', title:'Processes, Namespaces, and Concurrency', project:'p9pipe — a supervised pipeline laboratory', outcome:'rfork, exec/wait, pipelines, notes, private namespaces, channels, and cancellation.', lessons:['rfork and the Process Resource Model','Execution, Waiting, and Exit Status','Pipes, Descriptor Duplication, and Pipelines','Notes, Alarms, Interruption, and Cancellation','Private Namespaces with bind and mount','libthread, Channels, and I/O Procs','Project: p9pipe, a Supervised Pipeline Laboratory'] },
+      { id:'C11', group:'systems', title:'libdraw and Interactive Graphics', project:'sketch9 — a resizing native drawing application', outcome:'Native windows, geometry, text, event and channel input, reflow, and rendering.', lessons:['The First libdraw Window','Points, Rectangles, Images, and Color','Fonts, UTF Text, and Measurement','Simple Input with event(2)','Threaded Mouse, Keyboard, and Resize Channels','Reflow, Clipping, Scrolling, and Hit Testing','Images, Cursors, Menus, and Rendering Discipline','Project: sketch9, a Resizing Native Drawing Application'] },
+      { id:'C12', group:'systems', title:'Advanced Systems Programming and Capstone', project:'Capstone — design, implement, test, and independently audit a native system', outcome:'9P messages, lib9p services, native networking, authentication, and systems audit.', lessons:['9P2000 Messages and Fcall','User-Level File Servers with lib9p','Network Programming as File and Dial Interfaces','Authentication, Factotum, and Security Boundaries','Capstone Design: Protocol, Ownership, Failure, and Tests','Capstone Implementation and Independent Review'] }
+    ];
+
+    const modules = [
+      {name:'app', tag:'Controller', summary:'Actions, lifetime, redraw, notices', purpose:'Owns the application lifetime and translates input into explicit actions. It is the single coordination point for route, model, worker, and redraw state.', deps:'All model modules, nav, UI context', comm:'Views request actions; app mutates models and invalidates the frame.'},
+      {name:'nav', tag:'Routing', summary:'Stable IDs, history, scroll restoration', purpose:'Stores Dashboard/Courses/Lesson and later routes using stable content IDs rather than cache pointers. Back restores route-specific focus and scroll.', deps:'Stable content identifiers', comm:'Returns navigation actions; performs no file I/O and no drawing.'},
+      {name:'catalog + lesson', tag:'Content', summary:'Summaries, lazy bodies, bounded cache', purpose:'Loads only installed course and lesson summaries at startup. Bodies load on demand with structured blocks and an eight-entry LRU in the full design.', deps:'parse, bio, libc, local files', comm:'Supplies immutable model data to views, search, and progress.'},
+      {name:'parse', tag:'Validation', summary:'UTF records, limits, path + line errors', purpose:'Reads versioned line-oriented content with explicit application limits, duplicate/reference checks, confined paths, and recoverable diagnostics.', deps:'bio, native string and memory routines', comm:'Used by content and state readers; contains no display policy.'},
+      {name:'progress + settings', tag:'M3 state', summary:'Explicit completion and A/B snapshots', purpose:'Persists actual opened/completed lessons, bookmarks, attempts, and preferences. Alternating generations preserve the last valid snapshot after interruption.', deps:'Native file APIs and parser helpers', comm:'Dashboard and course views query real records; save errors remain visible.'},
+      {name:'search', tag:'M4 index', summary:'Offline tokens, ranking, real snippets', purpose:'Builds an on-demand in-memory index over installed titles, bodies, examples, and exercises. AND terms, phrases, filters, and deterministic ranking.', deps:'catalog and lesson loaders', comm:'Read-only index invalidated by content Reload; no database or network.'},
+      {name:'exercise + runner', tag:'M5 execution', summary:'Real mk runs, timeout, bounded output', purpose:'Grades authored knowledge checks and supervises actual native builds in learner workspaces. Reports true result categories and operation IDs.', deps:'Processes, descriptors, pipes, channels, mk', comm:'Worker procs send output/results to app; UI never blocks in wait.'},
+      {name:'text + layout + uikit', tag:'Native drawing', summary:'Metrics, responsive geometry, primitives', purpose:'Measures UTF text, computes Wide/Medium/Compact rectangles, clamps scroll, and draws palette panels, rules, rows, and scrollbars with libdraw.', deps:'libdraw fonts, images, Point and Rectangle helpers', comm:'Views consume geometry and drawing helpers; models remain graphics-free.'}
+    ];
+
+    const milestones = [
+      {id:'M1',title:'Functional native vertical slice',deliver:'Launch/options, native libdraw window, threaded mouse/keyboard/resize loop, Dashboard, course and lesson browser, inline local examples, ten complete C01/C02 lessons, offline loading, Back, scrolling, errors, and clean exit.',accept:'mk succeeds on actual 9front; every seed lesson opens; all six resolutions work; missing/malformed content is clear; network is irrelevant; Quit and Delete exit cleanly.',tests:'Parser/catalog/navigation/layout unit tests, corrupt fixtures, manual rio matrix, large fonts, repeated resize, 50 open/back cycles, native memory and descriptor checks.'},
+      {id:'M2',title:'Example system and complete reader',deliver:'Source viewer, annotations, references, outline, content Reload, previous/next navigation, and complete C03–C07 content.',accept:'Every example equals exact disk source; long lines, UTF, tabs, missing files, and annotation errors behave deliberately; cache/reload is correct.',tests:'Empty/oversized/long source, annotation bounds, cache eviction, reload while viewing, and validation of every C01–C07 lesson.'},
+      {id:'M3',title:'Progress, bookmarks, and settings',deliver:'Opened/completed state, percentages, Continue, bookmarks, last route, A/B snapshots, appearance preferences, and confirmed reset.',accept:'Values match independent calculations; scrolling does not complete lessons; interrupted/corrupt saves recover; settings have observable effects.',tests:'Every write interruption stage, generation order, unknown IDs, read-only state directory, first run, and reset confirmation.'},
+      {id:'M4',title:'Offline search',deliver:'On-demand index, query editing, scopes and filters, ranked results, snippets, deep links, and reload invalidation.',accept:'Only actual installed matches appear; result links reach the right block; corruption does not erase unrelated valid results.',tests:'Tokenization, phrases, rune boundaries, ranking ties, missing files, stale index, snippets, and full-corpus performance measurement.'},
+      {id:'M5',title:'Exercises and real native runner',deliver:'Knowledge checks, trace/edit/build/project UI, workspaces, attempts, real mk execution, output limits, timeout/cancel, and security notice.',accept:'Known-good passes; build/test/timeout/flood/cancel/setup failures report their true categories; late results cannot alter newer runs.',tests:'Actual compiler fixtures, output flood, missing tools, unwritable workspace, UI responsiveness, descriptor/process ownership, and cancellation.'},
+      {id:'M6',title:'Guided models and native integrations',deliver:'Pointer, array, descriptor, namespace, scheduler, and draw models plus verified workspace, snarf, and plumb actions.',accept:'Every transition follows authored rules; Guided model and Native run stay distinct; external failures offer honest local fallbacks.',tests:'Pure state-machine tests, keyboard-only models, resize with retained state, and real integration success/failure paths.'},
+      {id:'M7',title:'Complete curriculum and hardening',deliver:'All 72 lessons, 12 projects, advanced capstones, learner architecture guide, final validation, and portability statement.',accept:'Zero content errors or dead controls; prerequisite graph resolves; fresh/upgrade profiles and full UI matrix pass; all claims have evidence.',tests:'Full content/build/test suites, soak tests, resource audits, six resolutions, and independent module modification walkthrough.'}
+    ];
+
+    const auditChecks = [
+      ['Five-document scope','SPEC, CURRICULUM, UI_SPEC, DEEPSEEK_HANDOFF, and RESEARCH_NOTES are complete and cross-linked.'],
+      ['Native-only constraints','No proposed C++, APE, browser interface, Linux API, database, network dependency, or foreign build system.'],
+      ['Evidence labeling','Facts, historical background, assumptions, proposals, and unresolved questions are distinguishable.'],
+      ['M1 vertical slice','Launch, native graphics, navigation, lesson browsing/opening, offline loading, resize, and clean exit have acceptance tests.'],
+      ['Seed consistency','M1 is exactly ten complete lessons: all C01 and C02, with no forward prerequisite references.'],
+      ['Curriculum completeness','All 72 lessons include difficulty, prerequisites, objectives, topics, examples, exercises, and outcomes.'],
+      ['Project progression','Twelve courses end in practical native projects; C12 includes design, implementation, and independent audit.'],
+      ['Architecture feasibility','One drawing proc, channel input, stable IDs, plain content, and later worker protocol avoid a UI rewrite.'],
+      ['Responsive native UI','1920×1080 through 640×480 plus font-driven breakpoints and keyboard/mouse equivalents are specified.'],
+      ['Honest execution and state','No simulated compiler/progress; runner is non-sandboxed; progress snapshots have corruption recovery.'],
+      ['Build and test readiness','mk/$objtype approach, local verification questions, test layers, fixtures, and reporting requirements are explicit.'],
+      ['Stage boundary','DeepSeek is told to implement M1 only, report evidence, and stop; no P9 application source was generated in Stage 1.']
+    ];
+
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const storeKey = 'p9-academy-stage1-review-v1';
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(storeKey) || '{}'); } catch (_) { saved = {}; }
+    const persist = () => { try { localStorage.setItem(storeKey, JSON.stringify(saved)); } catch (_) {} };
+
+    function toast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove('show'), 3200);
+    }
+
+    function initTheme() {
+      const preferred = saved.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+      document.documentElement.dataset.theme = preferred;
+      const button = document.getElementById('themeToggle');
+      const sync = () => { button.textContent = document.documentElement.dataset.theme === 'dark' ? 'Light' : 'Dark'; };
+      sync();
+      button.addEventListener('click', () => {
+        saved.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = saved.theme;
+        sync(); persist();
+      });
+    }
+
+    function initScrollScene() {
+      const header = document.getElementById('siteHeader');
+      const progress = document.getElementById('scrollProgress');
+      const hero = document.querySelector('.hero');
+      let ticking = false;
+      const update = () => {
+        const y = window.scrollY;
+        const max = Math.max(1, document.documentElement.scrollHeight - innerHeight);
+        progress.style.transform = `scaleX(${Math.min(1, y / max)})`;
+        header.classList.toggle('scrolled', y > 30);
+        const p = reducedMotion.matches ? 0 : Math.min(1, y / Math.max(1, hero.offsetHeight));
+        hero.style.setProperty('--hero-p', p.toFixed(3));
+        ticking = false;
+      };
+      addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } }, {passive:true});
+      addEventListener('resize', update, {passive:true});
+      update();
+      const observer = new IntersectionObserver(entries => entries.forEach(entry => {
+        if (entry.isIntersecting) { entry.target.classList.add('visible'); observer.unobserve(entry.target); }
+      }), {threshold:.09, rootMargin:'0px 0px -40px'});
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+    }
+
+    function initModules() {
+      const map = document.getElementById('moduleMap');
+      const detail = document.getElementById('moduleDetail');
+      const select = index => {
+        const m = modules[index];
+        map.querySelectorAll('button').forEach((b,i) => { b.classList.toggle('active', i === index); b.setAttribute('aria-pressed', i === index ? 'true' : 'false'); });
+        detail.innerHTML = `<span class="eyebrow">${m.tag} / MODULE CONTRACT</span><h3>${m.name}</h3><p>${m.purpose}</p><dl class="module-meta"><div><dt>Depends on</dt><dd>${m.deps}</dd></div><div><dt>Communicates</dt><dd>${m.comm}</dd></div><div><dt>Visible scope</dt><dd>${m.summary}</dd></div></dl>`;
+      };
+      modules.forEach((m,i) => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'module-node'; b.setAttribute('role','listitem');
+        b.innerHTML = `<b>${m.name}</b><span>${m.summary}</span>`;
+        b.addEventListener('click', () => select(i));
+        map.appendChild(b);
+      });
+      select(0);
+    }
+
+    function initCurriculum() {
+      const grid = document.getElementById('courseGrid');
+      const search = document.getElementById('courseSearch');
+      const summary = document.getElementById('courseSummary');
+      const dialog = document.getElementById('courseDialog');
+      let filter = 'all';
+      const render = () => {
+        const q = search.value.trim().toLowerCase();
+        const visible = courses.filter(c => (filter === 'all' || c.group === filter) && (!q || `${c.id} ${c.title} ${c.project} ${c.lessons.join(' ')}`.toLowerCase().includes(q)));
+        const oldRects = new Map([...grid.children].map(el => [el.dataset.id, el.getBoundingClientRect()]));
+        grid.innerHTML = '';
+        visible.forEach(c => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'course-card'; b.dataset.id = c.id;
+          b.setAttribute('aria-label', `Open ${c.id} ${c.title}, ${c.lessons.length} lessons`);
+          b.innerHTML = `<span class="cid">${c.id} / ${c.group.toUpperCase()}</span><h3>${c.title}</h3><p>${c.outcome}</p><div class="course-foot"><span>${String(c.lessons.length).padStart(2,'0')} lessons</span><span>View course →</span></div>`;
+          b.addEventListener('click', () => openCourse(c));
+          grid.appendChild(b);
+        });
+        if (!visible.length) grid.innerHTML = '<div class="empty-state" style="grid-column:1/-1">No course or lesson title matches this filter. Clear search or choose another curriculum band.</div>';
+        const lessonCount = visible.reduce((n,c) => n + c.lessons.length, 0);
+        summary.textContent = `${visible.length} courses · ${lessonCount} lesson titles shown${q ? ` · query “${search.value.trim()}”` : ''}`;
+        if (!reducedMotion.matches) visible.forEach((c,i) => {
+          const el = grid.querySelector(`[data-id="${c.id}"]`);
+          const old = oldRects.get(c.id);
+          if (old) {
+            const now = el.getBoundingClientRect();
+            el.animate([{transform:`translate(${old.left-now.left}px,${old.top-now.top}px)`},{transform:'translate(0,0)'}],{duration:450,easing:'cubic-bezier(.16,1,.3,1)'});
+          } else {
+            el.animate([{opacity:0,transform:'translateY(25px) scale(.98)'},{opacity:1,transform:'translateY(0) scale(1)'}],{duration:420,delay:i*35,fill:'both',easing:'cubic-bezier(.16,1,.3,1)'});
+          }
+        });
+      };
+      function openCourse(c) {
+        document.getElementById('dialogEyebrow').textContent = `${c.id} / ${c.lessons.length} LESSONS / COURSE PROJECT`;
+        document.getElementById('dialogTitle').textContent = c.title;
+        document.getElementById('dialogBody').innerHTML = c.lessons.map((title,i) => `<div class="lesson-row"><span>${c.id.toLowerCase()}.l${String(i+1).padStart(2,'0')}</span><span>${title}</span></div>`).join('') + `<div class="dialog-project"><b>Practical outcome</b><br>${c.project}.<br><br>${c.outcome}<br><br><a class="text-link" href="CURRICULUM.md" target="_blank" rel="noopener">Read objectives, examples, exercises, and prerequisites <span>↗</span></a></div>`;
+        dialog.showModal();
+      }
+      document.querySelectorAll('.filter-btn').forEach(b => b.addEventListener('click', () => {
+        filter = b.dataset.filter;
+        document.querySelectorAll('.filter-btn').forEach(x => x.classList.toggle('active', x === b));
+        render();
+      }));
+      search.addEventListener('input', render);
+      document.getElementById('closeDialog').addEventListener('click', () => dialog.close());
+      dialog.addEventListener('click', e => { if (e.target === dialog) dialog.close(); });
+      document.addEventListener('keydown', e => {
+        if (e.key === '/' && document.activeElement !== search && !dialog.open && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); search.focus(); search.scrollIntoView({behavior:reducedMotion.matches?'auto':'smooth',block:'center'}); }
+      });
+      render();
+    }
+
+    function initMilestones() {
+      const list = document.getElementById('milestoneList');
+      milestones.forEach((m,i) => {
+        const item = document.createElement('article');
+        item.className = 'milestone' + (i === 0 ? ' open' : '');
+        item.innerHTML = `<button class="milestone-button" type="button" aria-expanded="${i===0}"><span class="mid">${m.id}</span><h3>${m.title}</h3><span class="plus">+</span></button><div class="milestone-content"><div class="milestone-inner"><div class="milestone-columns"><div><h4>Deliver</h4><p>${m.deliver}</p><h4 style="margin-top:22px">Acceptance</h4><p>${m.accept}</p></div><div><h4>Testing requirement</h4><p>${m.tests}</p></div></div></div></div>`;
+        item.querySelector('button').addEventListener('click', () => {
+          const open = item.classList.toggle('open');
+          item.querySelector('button').setAttribute('aria-expanded', String(open));
+        });
+        list.appendChild(item);
+      });
+    }
+
+    function initAudit() {
+      const list = document.getElementById('auditList');
+      saved.checks = Array.isArray(saved.checks) ? saved.checks : [];
+      auditChecks.forEach((check,i) => {
+        const label = document.createElement('label');
+        label.className = 'audit-item';
+        label.innerHTML = `<input type="checkbox" data-check="${i}" ${saved.checks.includes(i)?'checked':''}><span><b>${String(i+1).padStart(2,'0')} / ${check[0]}</b><span>${check[1]}</span></span>`;
+        list.appendChild(label);
+      });
+      const update = () => {
+        saved.checks = [...list.querySelectorAll('input:checked')].map(input => Number(input.dataset.check));
+        const n = saved.checks.length;
+        document.getElementById('scoreText').textContent = `${n}/12`;
+        document.getElementById('scoreRing').style.setProperty('--score', `${n/12*100}%`);
+        document.getElementById('auditStatus').textContent = n === 12 ? 'All twelve design-review checks are marked. This does not substitute for native implementation tests.' : `${12-n} check${12-n===1?'':'s'} remain. These are review marks, not claims that native implementation tests have run.`;
+        persist();
+      };
+      list.addEventListener('change', update);
+      document.getElementById('resetAudit').addEventListener('click', () => { list.querySelectorAll('input').forEach(i => i.checked = false); update(); toast('Local review checklist reset.'); });
+      document.getElementById('exportAudit').addEventListener('click', () => {
+        update();
+        const lines = ['# P9 Academy — Stage 1 Review Record','',`Exported: ${new Date().toISOString()}`,`Checks marked: ${saved.checks.length}/12`,'','This record documents document-review marks only. It is not evidence of native build or runtime testing.',''];
+        auditChecks.forEach((c,i) => lines.push(`- [${saved.checks.includes(i)?'x':' '}] **${c[0]}** — ${c[1]}`));
+        lines.push('','## Native test evidence','','Not run by this Stage 1 document companion. See DEEPSEEK_HANDOFF.md for the required M1 report.');
+        const blob = new Blob([lines.join('\n')+'\n'],{type:'text/markdown;charset=utf-8'});
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = 'P9_STAGE1_REVIEW.md'; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url),1000);
+        toast('Markdown review record exported.');
+      });
+      update();
+    }
+
+    initTheme();
+    initScrollScene();
+    initModules();
+    initCurriculum();
+    initMilestones();
+    initAudit();
+  </script>
+</body>
+</html>

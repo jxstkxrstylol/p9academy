@@ -1,0 +1,67 @@
+P9ACADEMY LESSON 1
+id: c07.l02
+title: Macro Hygiene, Enum Constants, and nelem
+course: c07
+course_title: Plan 9 C Dialect and Craftsmanship
+difficulty: introductory
+effort: 60 minutes
+prereq: c07.l01
+summary: Compare unsafe unparenthesized macros with parenthesized macros and static functions, use enum constants instead of raw arithmetic, count array elements with nelem, and avoid variadic macros and double-evaluation side effects.
+
+@section Parenthesize macros or prefer functions
+Unparenthesized macros substitute text literally, so `BAD_SQUARE(2 + 1)` expands to `2 + 1 * 2 + 1`, which is 5, not 9. Parenthesized `GOOD_SQUARE(x)` expands to `((2 + 1) * (2 + 1))`, which is 9. Even then, macros evaluate their argument twice, so `BAD_SQUARE(i++)` modifies `i` twice: undefined behavior. A static function evaluates once and is type-checked:
+
+#define BAD_SQUARE(x) x * x
+#define GOOD_SQUARE(x) ((x) * (x))
+static long square(long x) { return x * x; }
+
+Prefer `square` unless you truly need a macro; never write macros with side-effect arguments.
+@end
+
+@section Enum constants and nelem
+Enum constants give named, typed values without macro text substitution:
+
+enum { NItems = 5, Limit = 2 + 3 };
+
+`Limit * 2` is 10 because enum members are real integer constants, unlike `BAD_LIMIT * 2` which is `2 + 3 * 2` = 8.
+
+nelem(array) counts elements reliably and works on any array type without variadic macros. It is the native substitute for `sizeof(a)/sizeof(a[0])` when you want an obvious, single-expression count.
+@end
+
+@objectives
+- Explain precedence failure in unparenthesized macros.
+- Use parenthesized macros when macros are unavoidable.
+- Prefer static functions over double-evaluating macros.
+- Use enum constants and nelem for named counts.
+- Avoid variadic macros and undefined side-effect evaluation.
+@end
+
+@exercise
+type: check
+title: c07.l02.ex01 - Predict macro expansion and side effects
+text: For `BAD_SQUARE(2+1)`, `GOOD_SQUARE(2+1)`, `square(2+1)`, `BAD_LIMIT*2`, `enum Limit*2`, and `square(i++)` (with i starting at 2), state the value and whether behavior is defined. Explain why the macro form evaluates i twice.
+@end
+
+@exercise
+type: build
+title: c07.l02.ex02 - Replace unsafe macros with functions
+text: Build c07_l02_hygiene.c and confirm the printed values match the predictions. Then add a parenthesized `CUBE(x)` macro and a static `cube(long)` function, call both with `2+1` and with `i++`, and demonstrate that only the function avoids double evaluation. Do not write a test that relies on the undefined macro behavior as a feature.
+@end
+
+@outcomes
+- You can spot macro precedence bugs before they produce wrong numbers.
+- You can choose parenthesized macros or static functions deliberately.
+- You can count array elements with nelem and name constants with enums.
+@end
+
+@references
+- /sys/include/draw.h - native anonymous substructure and union spellings.
+- Plan 9 C style guide - macros, enums, and nelem usage.
+@end
+
+@code
+title: Parenthesized macros, enum constants, nelem, and functions
+file: lessons/examples/c07_l02_hygiene.c
+lang: Plan 9 C
+desc: c07.l02.hygiene compares BAD_SQUARE, GOOD_SQUARE, square, BAD_LIMIT, enum Limit, and nelem, showing precedence errors and safe function evaluation without undefined side-effect demos.
+@end

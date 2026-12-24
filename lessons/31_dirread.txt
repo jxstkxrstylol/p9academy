@@ -1,0 +1,67 @@
+P9ACADEMY LESSON 1
+id: c09.l02
+title: Directory Reading and Qid Details
+course: c09
+course_title: Filesystems and the 9P Data Model
+difficulty: developing
+effort: 60 minutes
+prereq: c09.l01
+summary: Stat a path, verify it is a directory, open it, read Dir batches with dirread, free each batch, and print name, mode bits, qid path/vers/type, and length for every entry.
+
+@section Stat then open then read batches
+dirstat(path) returns one malloc'd Dir describing the path; the caller frees it. To list a directory, verify `d->mode & DMDIR`, open with OREAD, then call dirread repeatedly. Each call allocates a new batch and sets *buf to nil on zero or error; every returned batch must be freed even if the loop ends early.
+
+Dir *batch;
+long n;
+while((n = dirread(fd, &batch)) > 0){
+	for(i = 0; i < n; i++)
+		showdir(batch[i]);
+	free(batch);
+}
+
+If dirread returns 0, EOF is reached; if it returns -1, *batch is nil and werrstr holds the reason. Never free a nil batch, and never use batch after freeing it.
+@end
+
+@section Print stable fields
+Each entry prints its name, permission bits, mode flags, qid path/vers/type, and length. Qid type bits distinguish directories (QTDIR), append-only (QTAPPEND), exclusive (QTEXCL), and plain files (QTFILE == 0). Mode bits DMDIR and permissions 0777 let reports show both kind and access.
+
+Tests cover the current directory, a nested directory, an empty directory, and a non-directory argument that must be rejected after stat.
+@end
+
+@objectives
+- Use dirstat to verify a path is a directory before opening.
+- Read directory batches with dirread and free every batch.
+- Treat dirread zero as EOF and -1 as error with nil batch.
+- Print name, mode bits, qid fields, and length per entry.
+@end
+
+@exercise
+type: check
+title: c09.l02.ex01 - Trace batch lifecycle
+text: For a directory with 7 entries and dirread batch size 4, state how many batches are allocated, how many times free is called, what dirread returns on the final empty batch, and what *batch holds after an error return. Explain why freeing a nil batch is harmless but freeing twice is not.
+@end
+
+@exercise
+type: build
+title: c09.l02.ex02 - List a directory with mode and qid detail
+text: Build c09_l02_dirread.c, run it on `.` and on a subdirectory with a mix of files and directories, confirm mode/kind/qid/length output, then add handling for a non-directory argument that reports `not a directory` after dirstat succeeds. Verify every batch is freed exactly once, including on early loop exit.
+@end
+
+@outcomes
+- You can stat and list directories safely.
+- You can manage dirread batch memory without leaks.
+- You can report mode, qid, and length for each entry.
+@end
+
+@references
+- man 2 dirread - reading directory batches.
+- man 2 dirstat - stat into a Dir.
+- /sys/include/dir.h - Dir, Qid, DMDIR, and qid type bits.
+@end
+
+@code
+title: Stat and read directory batches with mode and Qid details
+file: lessons/examples/c09_l02_dirread.c
+lang: Plan 9 C
+desc: c09.l02.dirread stats an optional directory, loops dirread batches, frees each batch, and prints name, mode bits, qid path/vers/type, and length for every entry.
+@end

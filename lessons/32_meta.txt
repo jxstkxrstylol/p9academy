@@ -1,0 +1,63 @@
+P9ACADEMY LESSON 1
+id: c09.l03
+title: Project: Metadata Inspection and Permission Changes
+course: c09
+course_title: Filesystems and the 9P Data Model
+difficulty: intermediate
+effort: 90 minutes
+prereq: c09.l02
+summary: Inspect file metadata with dirstat, change only permission bits with nulldir/dirwstat, parse an optional octal mode in the range 0..0777, preserve type bits, and re-stat to confirm the change.
+
+@section Read and change metadata
+dirstat(path) returns a malloc'd Dir with mode, qid, length, times, and ids. To change permissions, start from nulldir(&w) to clear a Dir, copy only the permission bits from the original mode, OR in the new perm, and call dirwstat(path, &w). Because nulldir clears everything, type bits such as DMDIR are preserved by masking them out of the old mode before ORing the permission:
+
+nulldir(&w);
+w.mode = (ds->mode & ~0777UL) | perm;
+dirwstat(path, &w);
+
+The range check rejects anything outside 0..0777. After writing, re-stat and print again to confirm the permission changed while all other metadata stays identical.
+@end
+
+@section Parse octal safely
+strtol(s, &end, 8) parses octal. Reject empty input, trailing junk, negative values, and values above 0777. The mode argument is optional; without it the program only inspects. With it, the program changes permissions and reports the before/after modes.
+
+Tests cover a regular file, a directory, an invalid octal string, a value above 0777, and verifying that directory type bits survive a permission change.
+@end
+
+@objectives
+- Inspect metadata with dirstat.
+- Parse optional octal mode in 0..0777.
+- Change only permission bits with nulldir/dirwstat while preserving type bits.
+- Re-stat and confirm before/after metadata.
+@end
+
+@exercise
+type: check
+title: c09.l03.ex01 - Predict permission edits
+text: Given mode 0x80000755 on a directory and a requested perm 0750, state the value passed to dirwstat after masking and ORing, which bits are preserved, and whether a request of 0x1000 is accepted or rejected. Explain why nulldir must be used before setting mode.
+@end
+
+@exercise
+type: project
+title: c09.l03.ex02 - Inspect and change metadata
+text: Build c09_l03_meta.c, inspect a file and a directory, then change a copy's permission to 0750 with an octal argument, re-stat, and confirm only perm changed. Test invalid octal, a value above 0777, and verify directory type bits survive. Document before/after mode, flags, qid, and length for each case.
+@end
+
+@outcomes
+- You can inspect full file metadata.
+- You can change permission bits without disturbing type bits.
+- You can validate octal input and report out-of-range requests.
+@end
+
+@references
+- man 2 dirstat / dirwstat - metadata read and write.
+- man 2 nulldir - clearing a Dir.
+- /sys/include/dir.h - DMDIR, 0777, and qid type bits.
+@end
+
+@code
+title: Inspect metadata and change permission bits with nulldir/dirwstat
+file: lessons/examples/c09_l03_meta.c
+lang: Plan 9 C
+desc: c09.l03.meta stats a path, optionally parses an octal mode in 0..0777, changes only permission bits with nulldir/dirwstat preserving type bits, and re-stats to confirm.
+@end

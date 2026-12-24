@@ -1,0 +1,58 @@
+P9ACADEMY LESSON 1
+id: c06.l03
+title: Project: Linked Lists and Container Invariants
+course: c06
+course_title: Structures and Data Structures
+difficulty: intermediate
+effort: 90 minutes
+prereq: c06.l02
+summary: Build a singly linked list that maintains head/tail/count invariants, supports push/pop/destroy with a hard limit, rejects over-limit pushes atomically, simulates allocation failure, and proves no partial mutation survives cleanup.
+
+@section Invariants are the contract
+The list stores head, tail, count, and limit. Every operation must keep `count` equal to the number of reachable nodes, `head` nil iff the list is empty, and `tail` nil iff empty. Push appends at tail; pop removes from head; destroy walks and frees every node exactly once.
+
+A push that would exceed the limit is rejected before any allocation: no node is created, no pointer is rewired, and count is unchanged. The caller can distinguish "full" from "error" and decide whether to drop, retry, or abort.
+@end
+
+@section Allocation failure must not leak or corrupt
+When nodealloc simulates failure, listpush must free nothing it has already obtained and must leave head, tail, and count untouched. This is tested by enabling a failure flag for exactly one push, then verifying the list contents and limit are identical to before the call. Destroy always frees every reachable node, so partial states from earlier failures do not accumulate.
+
+Tests cover push beyond limit, failure injection mid-growth, pop until empty, destroy on empty and non-empty lists, and verifying tail updates when the last node is popped.
+@end
+
+@objectives
+- Maintain head/tail/count invariants under push and pop.
+- Reject over-limit pushes atomically without mutation.
+- Simulate allocation failure and prove no partial mutation.
+- Destroy every node exactly once on empty and non-empty lists.
+@end
+
+@exercise
+type: check
+title: c06.l03.ex01 - Predict invariant states
+text: Starting from an empty list with limit 3, trace head, tail, and count after push(1), push(2), push(3), a rejected push(4), pop, push(5), and destroy. At each step state which invariant could break if tail were not updated on last-node pop.
+@end
+
+@exercise
+type: project
+title: c06.l03.ex02 - Build and harden a linked list
+text: Build c06_l03_list.c, verify push/pop/destroy, then add listget(index) that rejects out-of-range indexes and a listremove(val) that deletes the first matching node while preserving invariants. Add allocation-failure injection to push and prove a failed push leaves count, head, and tail unchanged. Document the failure path for each new operation.
+@end
+
+@outcomes
+- You can implement a bounded singly linked list with checked invariants.
+- You can reject allocation failures without partial mutation.
+- You can destroy lists leak-free in every state.
+@end
+
+@references
+- man 3 mallocz / free - node lifecycle.
+- /sys/src/lib9p - native linked-list patterns in Plan 9 libraries.
+@end
+
+@code
+title: Owned singly linked list with checked invariants and cleanup
+file: lessons/examples/c06_l03_list.c
+lang: Plan 9 C
+desc: c06.l03.list maintains head/tail/count with a hard limit, rejects over-limit pushes atomically, simulates allocation failure with no partial mutation, and destroys every node exactly once.
+@end

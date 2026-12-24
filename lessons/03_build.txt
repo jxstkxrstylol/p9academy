@@ -1,0 +1,90 @@
+P9ACADEMY LESSON 1
+id: c01.l03
+title: Compilers, Objects, Loaders, and mk
+course: c01
+course_title: Orientation and the First Native Program
+difficulty: introductory
+effort: 50 minutes
+prereq: c01.l02
+summary: Compile and link without hiding the two stages, use the architecture-specific compiler and loader, interpret object and executable names, and read a small native mkfile.
+
+@objectives
+- Compile each source file into an object and link objects into an executable without hiding either stage.
+- Use $objtype, $O, $CC, and $LD in a small mkfile with /$objtype/mkfile and mkone.
+- Interpret architecture-specific object and executable names such as .6 and .8.
+- Predict which files mk rebuilds after changing a source, header, or dependency line.
+@end
+
+@section Two stages: compile, then link
+Building a native C program has two distinct stages. The compiler turns each C source file into an object file. The loader combines object files and library references into an executable. On a 64-bit x86 machine the compiler is 6c and the loader is 6l; on a 32-bit x86 machine they are 8c and 8l. In general the tool name starts with the architecture number from $objtype: 6 for amd64, 8 for 386, 7 for arm, and so on.
+
+When you run 6c -o greet.6 greet.c, the compiler reads greet.c, checks syntax and types, and writes the object greet.6. It has not produced a runnable program yet. The loader step 6l -o greet greet.6 main.6 links the objects with the native library and writes the executable greet. If a function is declared in a header and defined in another source file, the compiler only needs the declaration; the loader resolves the call against the other object. That is why a missing prototype is a compile-time diagnostic while a missing definition is a link-time diagnostic.
+
+The architecture variable is not decoration. A mkfile should use $objtype, $O, $CC, and $LD so the same rules work on 386, amd64, or another native architecture. $O expands to the object suffix such as 6 or 8. Hard-coding 6c or 6l makes a build that only works on one machine.
+@end
+
+@section mk, mkfile, and mkone
+mk reads a mkfile and rebuilds targets whose dependencies are older than the files that depend on them. A mkfile usually starts by including /$objtype/mkfile, which sets architecture variables and default rules. At the end it includes /sys/src/cmd/mkone, the common single-command build rules used by many native commands. mkone expects names such as TARG, OFILES, and HFILES and supplies rules for compiling objects and linking the target.
+
+A rule names a target, a colon, the files it depends on, and a recipe indented by a tab. When you change greet.c, mk sees that greet.$O is older than greet.c and recompiles it, then relinks the executable if the object changed. When you change a header listed in HFILES, mk must be told that the objects depend on that header; otherwise a stale object can survive a header edit. This lesson's mkfile lists HFILES=greet.h so mkone can add the header dependency.
+
+`#pragma lib` in C source can name a library the loader should include, while -l flags and LIB variables in a mkfile do the same more visibly. Keep the include path and library list explicit in early programs, and inspect the generated commands with mk -n before trusting a build.
+@end
+
+@code
+title: Two translation units sharing one header
+file: lessons/examples/c01_l03_twofiles.txt
+lang: Plan 9 C (two source files and a header)
+desc: c01.l03.twofiles shows greet.h with the prototype char *greeting(void), greet.c that defines it, and main.c that includes the header and calls it. greet.c and main.c are compiled separately into two objects and then linked into one executable.
+@end
+
+@code
+title: A small native mkfile for the two-file program
+file: lessons/examples/c01_l03_mkfile
+lang: mkfile
+desc: c01.l03.mkfile includes /$objtype/mkfile, sets TARG, BIN, OFILES, and HFILES using $O, and includes /sys/src/cmd/mkone so mk can compile each source and link the executable. Read it as a dependency description rather than a script of commands.
+@end
+
+@note
+The mkfile's recipes and variable values come from the native mkone conventions. If your tree keeps mkone or the compiler mkfile at a slightly different path, read those included files on your own machine and adjust the include lines rather than guessing. The concepts, not a copied path, are what you are learning.
+@end
+
+@warning
+If you change a header and forget to declare it in HFILES or a dependency rule, mk may reuse an object compiled against the old declaration. The build can succeed while the program is wrong, or fail later with confusing structure sizes. Declare header dependencies explicitly and run a clean build when a suspect stale object is possible.
+@end
+
+@section Trace a build before running it
+Use mk -n to print the commands mk would run without executing them. Then change one file at a time and predict the result. Editing only main.c should recompile main.$O and relink; editing greet.c should recompile greet.$O and relink; editing greet.h should recompile every source that depends on that header and relink. If the prediction and mk -n disagree, inspect the dependency lines.
+
+When you perform the steps manually, the order is always source to object to executable: compile each .c to its .$O, then pass all .$O files to the loader. A missing prototype fails in the compile step. An undefined symbol fails in the loader step. A stale object can fail at run time or produce wrong values without any diagnostic at all.
+@end
+
+@section Exercises
+The two exercises below ask you to trace artifact order and rebuilds, then build and break a two-file native program deliberately.
+@end
+
+@exercise
+type: trace
+title: c01.l03.ex01 - Order artifacts and predict rebuilds
+text: List the native artifacts in the order they are produced when building the two-file example (header, each C source, each object, loader input, executable) and name the tool that produces each translation. Then predict which commands mk runs when (a) greet.c changes, (b) main.c changes, (c) greet.h changes with HFILES=greet.h, and (d) greet.h changes after HFILES is removed.
+@end
+
+@exercise
+type: build
+title: c01.l03.ex02 - Diagnose a missing prototype and a stale dependency
+text: Build the two-file example with its mkfile. Then make two deliberate mistakes: remove the prototype from greet.h while leaving the definition in greet.c, and separately edit greet.h to change behavior without listing it as a dependency. Record the exact compiler or loader diagnostic for the first mistake, explain why the second can go undetected, then repair the declarations and mkfile and verify a clean rebuild with mk -n and mk.
+@end
+
+@outcomes
+- You can predict which files mk rebuilds and can perform the equivalent compiler and loader steps manually.
+- You can explain the roles of $objtype, $O, .6 or .8 objects, mkfile includes, and mkone variables.
+- You can diagnose the difference between a compile-time prototype error and a link-time undefined symbol.
+@end
+
+@references
+- man 1 mk - mk rules, recipes, variables, and the -n preview flag.
+- man 6 mkfile - mkfile syntax and special variables.
+- man 1 8c and man 1 8l - compiler and loader manual pages; read the 6c and 6l pages on amd64.
+- /sys/src/cmd/mkone - the shared single-command build rules included by the example mkfile.
+- /$objtype/mkfile - architecture variables such as CC, LD, O, and objtype.
+@end

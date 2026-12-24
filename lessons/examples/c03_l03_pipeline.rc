@@ -1,0 +1,36 @@
+#!/bin/rc
+# c03.l03.pipeline - feed linecount through rc pipelines and check statuses.
+# Build linecount in this directory before running this script.
+
+fn fail {
+	echo 'FAIL: '$1 >[1=2]
+	exit fail
+}
+
+fn checkcount {
+	if(! ~ $1 $2)
+		fail $3' (expected '$2', got '$1')'
+}
+
+x = `{echo alpha beta | ./linecount -w}
+checkcount $x 2 'word count'
+
+x = `{echo alpha beta | ./linecount -l}
+checkcount $x 1 'line count'
+
+x = `{echo alpha beta | ./linecount -c}
+checkcount $x 11 'byte count'
+
+x = `{echo | ./linecount}
+checkcount $x 1 'default line count'
+
+./linecount /no/such/file >[2]/dev/null
+if(~ $status '')
+	fail 'missing file reported success'
+
+./linecount -z >[2]/dev/null
+if(~ $status '')
+	fail 'unknown flag reported success'
+
+echo 'all linecount pipeline checks passed'
+exit 0

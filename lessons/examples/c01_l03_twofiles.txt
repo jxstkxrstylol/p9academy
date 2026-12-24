@@ -1,0 +1,25 @@
+/* ===== greet.h ===== */
+char *greeting(void);
+
+/* ===== greet.c ===== */
+#include <u.h>
+#include <libc.h>
+#include "greet.h"
+
+char *
+greeting(void)
+{
+	return "hello from two objects";
+}
+
+/* ===== main.c ===== */
+#include <u.h>
+#include <libc.h>
+#include "greet.h"
+
+void
+main(void)
+{
+	print("%s\n", greeting());
+	exits(nil);
+}

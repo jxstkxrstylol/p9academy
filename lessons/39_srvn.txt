@@ -1,0 +1,61 @@
+P9ACADEMY LESSON 1
+id: c12.l03
+title: Project: Post, Mount, Write, and Unmount
+course: c12
+course_title: Advanced Systems Programming and Capstone
+difficulty: intermediate
+effort: 90 minutes
+prereq: c12.l02
+summary: Post a lib9p service with threadpostmountsrv, serve read-only hello and mutable bounded data, handle OTRUNC in .open, bound reads and writes, update file length, verify read-only rejection, write/seek/read-back, dirstat length, then unmount and clean /srv and the mountpoint.
+
+@section Mutable file semantics
+The tree serves `hello` (read-only, 0444) and `data` (mutable, 0666, capped at DataMax bytes). .open rejects OTRUNC on read-only files and resets data's length to 0 on OTRUNC. .read clamps the offset to valid data and returns bytes via readstr/readbuf. .write checks offset and count against the buffer capacity, memmoves the payload, updates fd->len and r->fid->file->length, and sets ofcall.count.
+
+Bounds use unsigned comparison to avoid sign issues: `off < 0 || (uvlong)off > cap || count > cap - off`. A write that extends the file raises length; length is always written back to the Fid's file record.
+@end
+
+@section Post, mount, and clean up
+threadmain creates the tree, installs open/read/write/end, and calls threadpostmountsrv(&fs, "p9acad", "/n/p9acad", MREPL|MCREATE). The client opens hello read-only, opens data ORDWR|OTRUNC, writes `written through 9P\n`, seeks to 0, reads back, verifies the content, dirstats data for length, confirms read-only open of hello fails, then unmounts, removes /srv/p9acad, and removes the mountpoint if it was created.
+
+Removing /srv/p9acad after unmount closes the connection and ends the server loop. threadexits(nil) ends the program cleanly.
+@end
+
+@objectives
+- Post and mount a service with threadpostmountsrv.
+- Serve read-only and mutable bounded files.
+- Handle OTRUNC in .open and update file length on write.
+- Bound reads/writes against capacity with unsigned checks.
+- Verify read-only rejection and write/seek/read-back.
+- Unmount and remove /srv and the mountpoint.
+@end
+
+@exercise
+type: check
+title: c12.l03.ex01 - Predict write and length behavior
+text: Given data capacity 256, a write at offset 200 of 80 bytes, state whether it is accepted, the resulting len and file->length, and what a read-back at offset 0 returns. Then state what happens for a write at offset 200 of 100 bytes and why unsigned comparison matters for negative offsets.
+@end
+
+@exercise
+type: project
+title: c12.l03.ex02 - Build and verify a mounted 9P service
+text: Build c12_l03_postmount.c, run it, confirm hello read matches, data ORDWR|OTRUNC write/seek/read-back matches, dirstat length equals the payload length, read-only open of hello is rejected, and cleanup removes /srv/p9acad and the mountpoint. Add a write at exactly capacity and a write one byte beyond capacity, confirming both bounds behave correctly. Document each client operation and server state transition.
+@end
+
+@outcomes
+- You can mount and serve a mutable 9P file.
+- You can bound reads/writes and maintain file length.
+- You can unmount and clean up a service completely.
+@end
+
+@references
+- man 3 threadpostmountsrv - separate-memory mount and post.
+- man 9p - Twrite/Tread offset and count semantics.
+- /sys/src/lib9p/srv.c - open/read/write callback contracts.
+@end
+
+@code
+title: Post a lib9p service, mount it, exercise read/write, and clean up
+file: lessons/examples/c12_l03_postmount.c
+lang: Plan 9 C
+desc: c12.l03.postmount serves read-only hello and mutable bounded data via threadpostmountsrv, handles OTRUNC, bounds reads/writes, updates length, verifies client operations, and unmounts/cleans /srv and the mountpoint.
+@end

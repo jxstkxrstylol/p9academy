@@ -1,0 +1,62 @@
+P9ACADEMY LESSON 1
+id: c11.l03
+title: Project: Mouse, Keyboard, and Resize Events
+course: c11
+course_title: libdraw and Interactive Graphics
+difficulty: intermediate
+effort: 90 minutes
+prereq: c11.l02
+summary: Run a libdraw event loop over mouse, keyboard, and resize channels with alt, mark clicks on a primary edge, clear with c, quit with q, remap on resize via getwindow, redraw and flushimage, and clean up on exit.
+
+@section Event channels and the alt loop
+initmouse and initkeyboard attach Mousectl and Keyboardctl. The main loop alt's over mc->c (Mouse), mc->resizec (carrying int), and kc->c (carrying Rune). A left-button click records a mark on the primary edge; `c` clears all marks; `q` exits; a resize remaps the window through getwindow and redraws.
+
+The loop blocks at idle because alt waits on real channels, not a timed poll. Every event is handled in the arm that receives it, keeping the loop single-threaded and deterministic.
+@end
+
+@section Resize remaps and redraws
+On resize, getwindow(display, Refnone) updates screen->r. The backbuffer is reallocated from the new screen->r, all geometry is recomputed relative to back->r.min, the scene redraws, and flushimage(display, 1) presents it. Marks are stored in window-relative coordinates and remapped after resize so they stay on the same visual positions.
+
+Cleanup frees images, detaches mouse/keyboard, and closes display before threadexits.
+@end
+
+@objectives
+- Initialize mouse and keyboard channels.
+- Select events with alt over mouse, resize, and keyboard.
+- Mark clicks on a primary edge and clear with c.
+- Remap geometry on resize via getwindow.
+- Redraw and flushimage after every change.
+- Clean up images, channels, and display on exit.
+@end
+
+@exercise
+type: check
+title: c11.l03.ex01 - Predict event handling
+text: For a left click at (10, 20), a `c` keystroke, a `q` keystroke, and a resize to 400x300, state which channel arm fires, what state changes, and whether the program exits. Explain why resize carries an int on mc->resizec while keyboard carries a Rune on kc->c.
+@end
+
+@exercise
+type: project
+title: c11.l03.ex02 - Build an interactive mark-and-clear canvas
+text: Build c11_l03_input.c, run it under libdraw, click several marks, confirm they appear on the primary edge, press c to clear, resize the window and confirm marks remap to their visual positions, press q to quit, and verify cleanup runs. Add a second mark color toggled by a key and document each event-to-action mapping.
+@end
+
+@outcomes
+- You can handle mouse, keyboard, and resize in one alt loop.
+- You can remap geometry on resize and redraw correctly.
+- You can clean up all draw resources on exit.
+@end
+
+@references
+- man 2 initmouse / initkeyboard - channel setup.
+- man 2 alt - selecting over draw channels.
+- man 2 getwindow - resize reattachment.
+- /sys/src/libdraw - Mousectl, Keyboardctl, and flushimage.
+@end
+
+@code
+title: libdraw keyboard/mouse/resize channel loop with alt
+file: lessons/examples/c11_l03_input.c
+lang: Plan 9 C
+desc: c11.l03.input loops on mouse/resize/keyboard with alt, clicks mark on a primary edge, c clears, q quits, resize remaps via getwindow, redraws and flushes, and cleans up on exit.
+@end

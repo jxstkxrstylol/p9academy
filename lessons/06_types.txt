@@ -1,0 +1,72 @@
+P9ACADEMY LESSON 1
+id: c02.l01
+title: Native Scalar Types and Representation
+course: c02
+course_title: Values, Types, Operators, and Text
+difficulty: introductory
+effort: 50 minutes
+prereq: c01.l05
+summary: Use native integer, character, pointer-sized, and 64-bit types deliberately, distinguish width from value, and print each type with matching native format verbs instead of hard-coding one architecture.
+
+@section Types are part of the API contract
+Native Plan 9 C defines its scalar names in <u.h>: uchar, ushort, uint, ulong, vlong, uvlong, uintptr, and Rune, alongside the usual char, short, int, and long. The names describe signedness and minimum role rather than a single universal number of bytes. On a 64-bit amd64 target some widths differ from a 32-bit 386 target, so code that stores a file offset in long or prints a pointer-sized value with an int format is correct only by accident.
+
+Read a function's declaration to choose the type of the value it returns or accepts. read returns a long count, so a byte counter and loop offset should be long; a descriptor is a small int; sizeof yields a size_t-style unsigned quantity that is safest in a ulong or int after checking it fits; a 64-bit file offset or time value uses vlong. Do not cast values down to int merely to match a convenient print verb.
+
+Representation and value are different ideas. An unsigned byte with value 255 occupies one byte; a Rune with value 0x03bb occupies four bytes on current targets and represents one Unicode code point. A UTF-8 string of three bytes may hold one rune. Keeping byte counts and rune counts in separate variables, with names that say which is which, prevents a whole family of truncation bugs.
+@end
+
+@objectives
+- Use native integer, character, pointer-sized, and 64-bit types accurately.
+- Distinguish type width, signedness, object representation, and textual representation.
+- Select native print verbs that match each type without architecture-specific guesses.
+- Explain why a rune count and a byte count are not interchangeable.
+@end
+
+@code
+title: Survey scalar widths and print representative values
+file: lessons/examples/c02_l01_typesizes.c
+lang: Plan 9 C
+desc: c02.l01.typesizes prints sizeof results for the native scalar types and a representative value for each using matching format verbs such as %ud, %ld, %lld, %llud, and %C.
+@end
+
+@section Formatting is part of the type
+The native print family encodes both length and signedness in its verbs. Use %d for int, %ud for unsigned int, %ld for long, %lud for unsigned long, %lld for vlong, and %llud for uvlong. Pointers and addresses use %p, while runes use %C. Mixing an int with %ld or a vlong with %d is not merely a warning on some targets: it reads the wrong argument size and can produce garbage or crash.
+
+Do not assume every machine has the same widths. A diagnostic that prints sizeof each type is more trustworthy than memory or a copied table. When a value must hold a file offset, time in nanoseconds, or a size from a 64-bit filesystem interface, use vlong or uvlong and explicit conversions at the boundary. When an API hands you a uint, keep it a uint through the calculation and convert only at the final formatting or checked boundary.
+
+The test for a good type choice is simple: the declaration should match the manual page, the format verb should match the declaration, and any narrowing conversion should be visibly checked. The size survey example models that habit by printing widths beside values so the reader can verify the relationship on the actual machine.
+@end
+
+@note
+Casting silences a compiler warning but does not make an unsafe conversion safe. Before narrowing a long to int, prove the value is in range; before widening a negative int to unsigned, decide whether wraparound is intended.
+@end
+
+@warning
+Hard-coding 8 for sizeof(long), 4 for sizeof(Rune), or a pointer width ties native code to one architecture and hides real portability bugs. Query the type width with sizeof on the target and keep byte counts in a type that cannot silently truncate them.
+@end
+
+@exercise
+type: predict
+title: c02.l01.ex01 - Choose types for byte counts, offsets, descriptors, and runes
+text: For each variable, choose the most appropriate native type and matching print verb, and justify the choice: (a) a count of bytes returned by read; (b) a byte offset stored in a 9P read request; (c) an opened file descriptor; (d) the number of Unicode code points in a line; (e) a size computed from sizeof an array; (f) a loop index over an array of 30 elements. State which choices could differ between amd64 and 386 and which are value-range decisions rather than width decisions.
+@end
+
+@exercise
+type: build
+title: c02.l01.ex02 - Run the size survey and record architecture facts
+text: Build and run the typesizes example on your target. Record every sizeof result and a sample output line for each type. Mark each result as an architecture fact, a standard guarantee, or an implementation detail you verified locally. Then add prints for sizeof(Rune), sizeof(uintptr), and sizeof a pointer, and explain how you would discover the same facts from local headers and manual pages without running the program.
+@end
+
+@outcomes
+- You can select native types from API documentation and avoid hard-coding amd64 assumptions.
+- You can match print verbs to declared types and explain the consequence of a mismatch.
+- You can distinguish byte counts from rune counts and object representation from value.
+@end
+
+@references
+- man 2 print - native format verbs, widths, and rune output.
+- man 2 sizeof - object sizes and architecture-dependent results.
+- /sys/include/u.h - native scalar and Rune declarations.
+- /sys/src/libc/fmt/ - formatting implementation and width handling.
+@end

@@ -1,0 +1,70 @@
+P9ACADEMY LESSON 1
+id: c03.l02
+title: ARGBEGIN, EARGF, and Argument Parsing
+course: c03
+course_title: Control Flow and Functions
+difficulty: developing
+effort: 60 minutes
+prereq: c03.l01
+summary: Parse command flags and operands with the native ARGBEGIN and ARGEND macros, fetch option values exactly once with EARGF, and report usage with a nonempty exit status.
+
+@section The native argument loop
+Native commands parse options with ARGBEGIN and ARGEND rather than hand-rolled loops. The macro advances argv past argv[0], then repeatedly matches single-character flags:
+
+ARGBEGIN{
+case 'v':
+	verbose++;
+	break;
+case 'n':
+	arg = EARGF(usage());
+	break;
+default:
+	usage();
+}ARGEND;
+
+After ARGEND, argv holds only non-flag operands and argc their count. Flags may be clustered and a flag's value can be attached (-n50) or separated (-n 50); ARGBEGIN handles both. argv0 is set for diagnostics.
+@end
+
+@section EARGF must be evaluated once
+EARGF(x) returns the flag's argument, taking the rest of the current word first, then the next argv element. It advances argv and argc as a side effect, so the call must appear exactly once per flag and the result should be stored immediately. When no argument is available it evaluates x (typically `usage()`), which normally prints a diagnostic and exits with a nonempty status, then aborts to satisfy the type.
+
+Failing to store or evaluate EARGF skips an argument silently. Calling it twice consumes two arguments. Both are common native bugs.
+@end
+
+@objectives
+- Use ARGBEGIN, case labels, default, and ARGEND to parse flags.
+- Fetch option values with EARGF exactly once.
+- Handle clustered and attached flag forms correctly.
+- Exit with usage status for malformed command lines.
+@end
+
+@exercise
+type: check
+title: c03.l02.ex01 - Predict argument consumption
+text: For the command `prog -v -n50 -o out.txt alpha beta`, write which flag handler runs and in what order, what argv holds after ARGEND, and how many arguments each EARGF consumes. Then describe what happens when `-n` is the last argument with no value.
+@end
+
+@exercise
+type: build
+title: c03.l02.ex02 - Add a new flag to argbegin
+text: Build c03_l02_argbegin.c, run it with clustered, attached, and separated flag forms plus operands, and confirm the operand list. Then add a `-l` flag that takes a required string value via EARGF and verify that omitting its argument prints usage and exits with nonempty status.
+@end
+
+@outcomes
+- You can parse native command lines with ARGBEGIN and ARGEND.
+- You can fetch and validate option values without double-consuming arguments.
+- You can reject malformed command lines with clear diagnostics and status.
+@end
+
+@references
+- man 2 arg - the ARGBEGIN/ARGEND convention.
+- /sys/include/libc.h - macro definitions for ARGBEGIN, ARGF, EARGF.
+- man 1 rc - how rc builds argv for native commands.
+@end
+
+@code
+title: Parse flags and operands with ARGBEGIN and ARGEND
+file: lessons/examples/c03_l02_argbegin.c
+lang: Plan 9 C
+desc: c03.l02.argbegin parses -v, -n limit, and -o file using EARGF, validates the numeric limit, and prints remaining operands with their indexes.
+@end

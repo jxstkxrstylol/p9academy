@@ -1,0 +1,73 @@
+P9ACADEMY LESSON 1
+id: c03.l01
+title: Conditions, Truth, and Deliberate Branches
+course: c03
+course_title: Control Flow and Functions
+difficulty: introductory
+effort: 45 minutes
+prereq: c02.l01
+summary: Write clear branch conditions, distinguish error, EOF, and valid zero, and simplify nested decisions with early returns while preserving the native error string.
+
+@section Three outcomes, not two
+Native I/O rarely reduces to success and failure. A read returns a positive count when data arrived, zero at end of file, and a negative value on error. A malloc returns a pointer that may be nil, and a valid pointer is not a truth value to test carelessly. A descriptor may legitimately be zero. Good branches name all three outcomes explicitly before doing any work, so each case has exactly one place to go.
+
+The usual mistake is to treat any zero or false-looking result as failure. That collapses EOF into error, rejects descriptor zero, or treats a zero-length record as missing input. Read the function's manual page and classify the result with the documented failure value: negative for read and open, nil for pointer returns, and a separate EOF convention where one exists. Then handle each category deliberately.
+
+Truth in C is simply nonzero. That makes while(p) and if(flags & DMDIR) correct only when the expression really means a boolean condition. Be explicit when a value has more than two states: compare n < 0, n == 0, and n > 0 rather than writing else branches that silently absorb impossible cases. If an impossible case appears, report it rather than pretending it is EOF.
+@end
+
+@objectives
+- Write branch conditions that distinguish error, EOF, and valid zero.
+- Use explicit comparisons instead of collapsing unrelated return conventions.
+- Simplify nested decision logic with early returns without changing behavior or error text.
+- Preserve the native error string across branch cleanup.
+@end
+
+@code
+title: Classify native read results into data, EOF, and error
+file: lessons/examples/c03_l01_classify.c
+lang: Plan 9 C
+desc: c03.l01.classify returns a status and writes a category through an output pointer. Positive counts are data, zero is EOF, and negative values are errors; the caller reports all three cases without guessing.
+@end
+
+@section Early returns preserve context
+Deeply nested if/else trees hide the common success path and make cleanup branches hard to audit. A function that opens a resource should handle each failure at the point it happens, add context with werrstr when appropriate, clean up what it already owns, and return -1. The successful path then reads from top to bottom with no extra indentation.
+
+Cleanup ordering matters. If a read fails after an open succeeded, close the descriptor before returning, but do not let the close overwrite the original error string. Save the error with a short buffer or re-set it with werrstr before closing, or structure cleanup so the diagnostic is formatted before any later call can clobber it. For switch statements, remember that case labels are integer constants and that fallthrough must be deliberate; otherwise use an if/else chain or a named enum.
+
+In the classify example, the output parameter separates the function's status from the category. That keeps the return value unambiguous: a negative return always means a system-level error, while the category tells the caller what happened for nonnegative results. The pattern scales well when a function must report both a result and a reason.
+@end
+
+@note
+Read man 2 read and man 2 errstr together. The empty error string behavior and the exact failure returns of read, open, and other calls should come from the local manual page, not from habits carried over from another operating system.
+@end
+
+@warning
+Never write if(fd <= 0) or if(n == 0) when zero is a legitimate value. Likewise, do not return a generic error after cleanup if the original cause was already recorded with werrstr; the caller needs the specific reason, not a replacement message.
+@end
+
+@exercise
+type: predict
+title: c03.l01.ex01 - Trace return categories for positive, zero, and negative reads
+text: For the classify function in the example, trace the return value, the value written through kind, and the caller's output for read results 1, 4096, 0, and -1. Then suppose a colleague rewrites the function to return 0 for EOF and treats a zero return as "no data"; list every caller branch that would need to change and identify which errors would silently become EOF.
+@end
+
+@exercise
+type: edit
+title: c03.l01.ex02 - Refactor a nested classifier without changing behavior
+text: Write a nested version of a classifier that opens a file, reads one buffer, checks for negative and zero returns, closes the descriptor, and reports errors. Then refactor it to use early returns and a single cleanup path. Keep the exact diagnostic text and exit status for each failure case, and demonstrate with tests for missing file, empty file, normal data, and a read error that both versions behave identically.
+@end
+
+@outcomes
+- You can express all result categories exactly once and avoid treating EOF as failure.
+- You can use explicit comparisons and early returns to keep success paths readable.
+- You can preserve native error context across cleanup and report each failure accurately.
+@end
+
+@references
+- man 2 read - positive count, zero at EOF, and negative error returns.
+- man 2 errstr - reading and preserving the process error string.
+- man 2 werrstr - adding context without losing the cause.
+- man 2 open - descriptor return values and valid descriptor zero.
+- /sys/src/libc/9sys/ - error handling and I/O wrappers.
+@end

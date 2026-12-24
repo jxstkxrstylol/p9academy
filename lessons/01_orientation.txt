@@ -1,0 +1,89 @@
+P9ACADEMY LESSON 1
+id: c01.l01
+title: Plan 9 Is a Different Programming Environment
+course: c01
+course_title: Orientation and the First Native Program
+difficulty: introductory
+effort: 35 minutes
+prereq: none
+summary: Distinguish native Plan 9 C from ISO and POSIX C, map the per-process environment, and learn where local manuals, source, and architecture-specific tools live.
+
+@section The machine you are actually programming
+Plan 9 is a complete operating system with its own conventions for programs, headers, libraries, and errors. Native Plan 9 C starts with <u.h> followed by <libc.h>. It uses print, fprint, open, read, close, and exits from the native library rather than stdio or POSIX calls. The APE compatibility layer can imitate parts of POSIX, but this course deliberately stays on the native side so the system is never hidden behind an emulation layer.
+
+A Plan 9 process lives inside a private namespace: the tree of files it sees can differ from every other process on the machine. System services present themselves as files, so ordinary file operations become the programming interface to the environment, devices, network, and processes. This is the practical meaning of "everything is a file": it is a design model backed by real per-process mount tables, not a slogan.
+@end
+
+@objectives
+- Distinguish native Plan 9 C from ISO/POSIX C by headers, entry conventions, library calls, and error handling.
+- Identify the roles of files, namespaces, rio, rc, Acme or sam, manual pages, and per-process resources.
+- Describe how the visible /bin tree is assembled as a union and how $path participates in command lookup.
+- Use local manuals, source files, and architecture-specific tool names together to verify an answer.
+@end
+
+@section Everything is a file as a working model
+Environment values are files. The value of $home, $user, $objtype, $cputype, and $path is read from entries such as /env/home, usually through the getenv function. These are byte strings, not typed shell variables and not Unix environment memory. A missing value is reported as nil or an empty string, so callers check both.
+
+Devices are files as well. Reading /dev/time, /dev/cons, /dev/null, or entries under /net opens a conventional descriptor. Files under /proc describe processes. Because services are mounted into a namespace, a program reaches them with open, read, write, and close instead of special system calls.
+
+The command shell is rc, not sh or bash. Its syntax differs: variables are $name, pipelines and redirection are similar in spirit but not identical, and functions are defined with fn. The window system is rio, which owns windows and lets applications draw inside the rectangle they are given.
+@end
+
+@section Your tools: rio, rc, and the manual
+Use rio to open a shell window; run rc inside it. Acme and sam are native text editors and are useful for browsing source trees. The manual is organized by section: section 1 for commands, section 2 for system calls, section 3 for library functions, and lower sections for file formats and maintenance. For example, man 1 rc describes the shell, man 1 mk describes the build tool, and man 2 open describes the open system call.
+
+Source code is part of the documentation. On a running system, /sys/src/cmd holds command sources and /sys/src/libc holds library sources. Read the manual page first, then the implementation when behavior is unclear. Examples in /sys/src, the manual pages, and a quick experiment on your own machine together answer questions that speculation cannot.
+@end
+
+@code
+title: Print selected native environment values
+file: lessons/examples/c01_l01_envmap.c
+lang: Plan 9 C (read-only)
+desc: c01.l01.envmap reads user, home, objtype, cputype, and path with getenv and labels each as a byte string or reports that it is not set. It compiles with the native C compiler and linked native library.
+@end
+
+@code
+title: Inspect the visible /bin union in an rc session
+file: lessons/examples/c01_l01_nsdemo.rc
+lang: rc session notes
+desc: c01.l01.nsdemo lists commands you can run in rc to inspect /lib/namespace, list the union mounted at /bin, extend it with bind -a, and print $path, $objtype, and $cputype. The actual output depends on your local machine.
+@end
+
+@note
+You do not need to memorize the whole system before writing code. Learn the shape of the environment: headers, namespace, rc, rio, manual sections, and architecture names. Then verify each detail on the machine in front of you using man pages and small experiments.
+@end
+
+@warning
+Do not assume POSIX behavior in native code. There is no stdio, no errno variable, no perror, and no integer return from main as the exit convention. Programs end with exits(nil) for success or exits("reason") for failure. Errors are strings reached through errstr and %r, as later lessons show. If you copy a Linux or APE example, you must translate its includes, calls, and failure conventions.
+@end
+
+@section Prove it on your own machine
+The two exercises below turn this orientation into concrete notes. Keep them short and verify every claim with a command you actually ran. Guessing an architecture name or a path is not verification.
+@end
+
+@exercise
+type: check
+title: c01.l01.ex01 - Classify native Plan 9, APE, and Linux examples
+text: Classify each snippet as native Plan 9 C, APE/POSIX C, or Linux-only, naming the decisive clue: (a) #include <u.h>, then #include <libc.h>, then print("hi\n") and exits(nil); (b) #include <stdio.h> with printf and return 0; (c) #include <sys/epoll.h> with epoll_create1; (d) #include <u.h> with open, read, close, and ERRMAX. Explain what each clue means for headers, libraries, and error handling.
+@end
+
+@exercise
+type: edit
+title: c01.l01.ex02 - Build a personal environment map
+text: Create a short local note that records your Plan 9 machine's manual locations, the source paths you can inspect under /sys/src, the compiler names for your $objtype, how /bin is assembled (from /lib/namespace and any local bind), and one question you still need to verify with a manual page or experiment. Include the command you used to confirm the compiler name.
+@end
+
+@outcomes
+- You can explain why POSIX assumptions fail in native Plan 9 C and name the native replacements for headers, output, and exit status.
+- You can locate native documentation and source, identify the architecture-specific tools used on your machine, and describe how the /bin union and namespace shape what a process sees.
+- You have a personal environment map that distinguishes verified facts from open questions.
+@end
+
+@references
+- man 1 rc - the rc shell and its variable and function syntax.
+- man 1 rio - the window system and how programs receive a window to draw in.
+- man 2 bind - assembling a namespace and union directories such as /bin.
+- man 2 getenv - reading environment entries as byte strings.
+- /lib/namespace - the namespace description used by rio and rc in a session; read it locally.
+- /sys/src/cmd and /sys/src/libc - native source code for commands and libraries.
+@end

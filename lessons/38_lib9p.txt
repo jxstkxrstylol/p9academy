@@ -1,0 +1,63 @@
+P9ACADEMY LESSON 1
+id: c12.l02
+title: lib9p Server with Synthetic Files
+course: c12
+course_title: Advanced Systems Programming and Capstone
+difficulty: intermediate
+effort: 90 minutes
+prereq: c12.l01
+summary: Build a lib9p server with static FileData files under alloctree, allocate per-fid Session state in Fid.aux, read hello with readstr and blob with readbuf, respond exactly once, free Fid.aux in destroyfid on automatic Tclunk cleanup, and self-test with threadpostmountsrv.
+
+@section Server, tree, and synthetic files
+alloctree creates the file tree; createfile adds `hello` (text) and `blob` (binary) under the root. The .open callback allocates a per-fid Session in Fid.aux for non-directory files. .read uses readstr for text files and readbuf for binary files, filling ofcall.count/data without responding; respond(r, nil) is called exactly once after each open/read.
+
+There is no Srv.clunk member: Tclunk is handled internally and destroyfid runs after the response via closefid. destroyfid logs and frees Fid.aux, so per-fid state never leaks on clunk.
+
+fs.destroyfid = fsdestroyfid;
+@end
+
+@section Post and self-test
+threadpostmountsrv posts /srv/<name> and mounts /n/<name> using separate-memory procrfork, so the parent can continue. The fixture opens and reads hello and blob through the mountpoint, verifies bytes match, rejects OWRITE on read-only files, then unmounts and removes /srv/p9sample and the mountpoint. postmountsrv is avoided because its forker uses RFMEM/shared memory and is intended for an exiting parent.
+
+Tests verify hello text, blob bytes, read-only rejection, fid cleanup logging, and that /srv is removed after unmount.
+@end
+
+@objectives
+- Build a lib9p tree with alloctree and createfile.
+- Store per-fid state in Fid.aux and free it in destroyfid.
+- Use readstr/readbuf without responding, then respond exactly once.
+- Handle automatic Tclunk cleanup without Srv.clunk.
+- Self-test via threadpostmountsrv and unmount cleanly.
+@end
+
+@exercise
+type: check
+title: c12.l02.ex01 - Trace fid lifecycle
+text: For an open followed by two reads and a clunk on hello, state when Fid.aux is allocated, how many times fsread runs, when destroyfid runs relative to the response, and why there is no Srv.clunk callback to implement. Explain what happens if destroyfid frees aux but the fid is reused.
+@end
+
+@exercise
+type: build
+title: c12.l02.ex02 - Build a lib9p server with synthetic files
+text: Build c12_l02_srv.c, run it, confirm hello text and blob bytes match, verify read-only OWRITE is rejected, and check destroyfid logs each Tclunk cleanup. Add a third synthetic file with different permissions, confirm threadpostmountsrv self-test reads succeed, and verify /srv/p9sample and the mountpoint are removed after unmount. Document the fid lifecycle for each file.
+@end
+
+@outcomes
+- You can serve static synthetic files over 9P.
+- You can manage per-fid state and release it on clunk.
+- You can mount and unmount a service without leaking fids.
+@end
+
+@references
+- man 9p - 9P protocol message types.
+- man 3 alloctree / createfile - lib9p file trees.
+- man 3 threadpostmountsrv - separate-memory mount.
+- /sys/src/lib9p/srv.c - respond, destroyfid, and closefid mechanics.
+@end
+
+@code
+title: lib9p tree, per-fid aux cleanup, and synthetic file reads
+file: lessons/examples/c12_l02_srv.c
+lang: Plan 9 C
+desc: c12.l02.srv serves hello and blob under alloctree, stores FidState in Fid.aux, reads with readstr/readbuf, responds once, frees aux in destroyfid on automatic Tclunk cleanup, and self-tests via threadpostmountsrv.
+@end

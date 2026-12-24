@@ -1,0 +1,74 @@
+P9ACADEMY LESSON 1
+id: c11.l01
+title: The First libdraw Window
+course: c11
+course_title: libdraw and Interactive Graphics
+difficulty: intermediate
+effort: 60 minutes
+prereq: c10.l01
+summary: Initialize and terminate a native libdraw display connection, explain the global display, screen, _screen, and font names, paint a first frame, flush it to rio, and wait for a clean quit.
+
+@section A window is a drawable image owned by rio
+A libdraw program does not create a titled desktop window by itself. It connects to the display server, which on a running system is rio, and receives a drawable image and an input channel for the window it is running in. initdraw establishes that connection and sets up the global display, screen, and font values that libdraw calls use. Reading the manual for initdraw, draw, and flushimage before writing code avoids guessing which globals exist and who owns them.
+
+The include order matters: <u.h>, then <libc.h>, then <draw.h>, and only then any auxiliary headers such as <event.h>. Native headers assume the base types are already declared. initdraw takes an error callback (or nil), a font name (nil selects the default from the environment), and a label used for the window. If initialization fails it returns a negative value and leaves an error string accessible with %r, so report it on standard error with sysfatal and exit with a nonempty status.
+
+Once initialized, draw paints into the screen image using rectangles and color images. The display connection carries a frame buffer; nothing appears on screen until flushimage sends the changes. A typical first frame fills the window with a background color and draws one contrasting band. On shutdown, call closedisplay and exits(nil). Skipping closedisplay or leaving the process without a clean exit can leave resources or the window in a poor state.
+@end
+
+@objectives
+- Initialize and terminate a native display connection with correct include order and error checks.
+- Explain the roles of global display, screen, _screen, and font values.
+- Paint and present a first frame, then quit cleanly on a documented key.
+- Distinguish the window image from rio's window management and labels.
+@end
+
+@code
+title: Minimal libdraw lifecycle: init, paint, flush, wait, close
+file: lessons/examples/c11_l01_firstdraw.c
+lang: Plan 9 C
+desc: c11.l01.firstdraw calls initdraw, initializes keyboard and mouse events with einit, paints a black background and a white band, flushes the frame, waits for q or Kdel, then calls closedisplay and exits.
+@end
+
+@section Input, redraw, and shutdown discipline
+A graphical program spends its life waiting for events, updating state, and redrawing. In the simple event(2) style, einit selects which event sources are active, event blocks until one arrives, and the returned Event structure says whether a keyboard or mouse event occurred. A clean first program handles only the keyboard and exits when q or Delete is pressed. It should also exit if event returns a negative value, because that means the connection or event source failed.
+
+Later lessons replace blocking event with channels and separate configuration, but the lifecycle stays the same: initialize graphics, create resources, loop reading input and drawing, release resources, and close the display. Resize events require calling getwindow to obtain the current rectangle and redrawing at the new size instead of assuming the initial screen rectangle is permanent. Even the first program should avoid caching screen bounds in globals before the event loop.
+
+Draw calls refer to the screen image and color images owned by the display. A color image allocated with allocimage must eventually be freed with freeimage; display colors such as display->black and display->white are already owned by the display and must not be freed. Mixing up image ownership causes leaks or crashes, especially when resizing and recreating resources.
+@end
+
+@note
+Read man 2 draw, man 2 initdraw, and man 1 rio. Run the example inside rio, press q to confirm a clean exit, and check what $status reports. Also try launching when the display connection is unavailable so you can see the initdraw error path.
+@end
+
+@warning
+Do not draw before initdraw succeeds, do not free display-owned images such as display->black, and do not exit the process from deep inside a drawing helper without releasing allocated images and closing the display. Never use a windowing toolkit layered over libdraw for this course; the point is to understand the native model.
+@end
+
+@exercise
+type: check
+title: c11.l01.ex01 - Identify incorrect initialization and cleanup sequences
+text: Find every lifecycle mistake in each sequence and write the corrected order: (a) paint, initdraw, flushimage, closedisplay; (b) initdraw fails, draw a fallback rectangle, exits(nil); (c) allocate a color image, close the display without freeimage; (d) free display->black after drawing; (e) read a key with event before calling einit; (f) include <draw.h> before <u.h>. Explain whether each mistake causes a compile error, a runtime error, or a subtle resource problem.
+@end
+
+@exercise
+type: build
+title: c11_l01.ex02 - Launch in rio, verify the window, and test init failure
+text: Build the firstdraw example on 9front and launch it inside rio. Verify the label and painted regions, resize the window if rio allows and describe what happens, then quit with q and confirm $status is nil. Also induce a display-initialization failure (for example by running without a usable display connection) and record the diagnostic and nonzero status. Add a second key such as r that repaints the band in a different color without exiting, then quit cleanly.
+@end
+
+@outcomes
+- You can explain a complete small graphical lifecycle and distinguish window images from rio policy.
+- You can initialize, paint, flush, handle basic events, and shut down a libdraw program cleanly.
+- You can identify resource ownership mistakes involving displays, images, and fonts.
+@end
+
+@references
+- man 1 rio - the native window system and window labels.
+- man 2 draw - images, rectangles, colors, and drawing operations.
+- man 2 initdraw - display initialization and globals.
+- man 2 event - simple keyboard and mouse event handling.
+- man 2 flushimage - presenting frames and checking output.
+- /sys/include/draw.h - native graphics structures and prototypes.
+@end

@@ -1,0 +1,19 @@
+#!/bin/rc
+# c01.l05.p9info-tests - exercise normal and missing-environment runs.
+
+fn check {
+	if(! ~ $1 0){
+		echo 'FAIL: '$2' (status '$1') >[1=2]
+		exit fail
+	}
+}
+
+./p9info alpha beta
+check $status normal-run
+
+# Run with a deliberately empty environment: /env is rebuilt for the child.
+rc -c 'p9info' </dev/null >[2=1]
+check $status empty-stdin-run
+
+echo 'all p9info checks passed'
+exit 0

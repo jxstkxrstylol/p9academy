@@ -1,0 +1,71 @@
+P9ACADEMY LESSON 1
+id: c02.l02
+title: Runes and UTF-8 Text
+course: c02
+course_title: Values, Types, Operators, and Text
+difficulty: developing
+effort: 60 minutes
+prereq: c02.l01
+summary: Decode and count UTF-8 bytes into runes with chartorune and runetochar, understand Runeerror and UTFmax, and use bounded scans so invalid or truncated input never overruns a buffer.
+
+@section Bytes and runes are not the same
+Plan 9 text is UTF-8. A byte is one 8-bit code unit; a rune is one Unicode code point, represented in UTF-8 as one to UTFmax bytes. Native programs distinguish bytes and runes explicitly rather than assuming one byte equals one character. utflen counts runes, strlen counts bytes, chartorune decodes the next rune from bytes, and runetochar encodes a rune back into bytes.
+
+char *text = "λ→";
+int bytes = strlen(text);   /* 5: two multibyte runes plus... */
+int runes = utflen(text);   /* 2 */
+
+Decoding runs left to right. chartorune reads up to UTFmax bytes and returns the byte length of the rune; if the bytes do not form valid UTF-8 it returns one and writes Runeerror into the destination rune. Round-tripping through runetochar lets programs validate that a decoded rune re-encodes to exactly the bytes consumed.
+@end
+
+@section Safe bounded scans
+Buffers often contain a partial UTF-8 sequence at the end. Calling chartorune directly on an unterminated buffer tail can read past the end. The safe pattern is to copy at most UTFmax bytes into a temporary array, NUL-terminate it, then decode from the temporary:
+
+char tmp[UTFmax + 1];
+long k = remaining; if(k > UTFmax) k = UTFmax;
+memmove(tmp, buf + off, k);
+tmp[k] = '\0';
+n = chartorune(&r, tmp);
+
+The same technique counts runes over bounded bytes without overrunning the buffer, and it rejects malformed sequences without fabricating a rune.
+@end
+
+@objectives
+- Distinguish bytes from runes in native Plan 9 text.
+- Decode UTF-8 with chartorune and encode runes with runetochar.
+- Handle Runeerror and invalid byte sequences explicitly.
+- Scan bounded byte buffers for complete runes using temporary UTFmax chunks.
+@end
+
+@exercise
+type: check
+title: c02.l02.ex01 - Trace byte and rune offsets through mixed text
+text: Given the string "aλb→", list each rune's starting byte offset, its encoded byte length, its runelen, and its U+ value. Then identify what chartorune returns for the malformed byte 0xFF and explain why a program must not treat Runeerror as a valid character.
+@end
+
+@exercise
+type: build
+title: c02.l02.ex02 - Write a bounded UTF-8 rune counter
+text: Build c04_l03_buf.c style code that counts complete runes in a fixed-length byte buffer without calling chartorune on an unterminated tail. Test it on valid multibyte input, a trailing partial sequence, and an invalid byte, then document the byte/rune counts for each case.
+@end
+
+@outcomes
+- You can convert between bytes and runes correctly and round-trip through runetochar.
+- You can scan bounded buffers without reading past their end.
+- You can reject invalid UTF-8 explicitly instead of misinterpreting Runeerror.
+@end
+
+@references
+- man 2 utf - Plan 9 UTF-8 encoding and rune functions.
+- man 3 chartorune - decoding bytes into a Rune.
+- man 3 runetochar - encoding a Rune into bytes.
+- man 3 utflen - counting runes in a UTF-8 string.
+- /sys/include/utf.h - Runeerror, UTFmax, and rune declarations.
+@end
+
+@code
+title: Decode, count, and round-trip UTF-8 text
+file: lessons/examples/c02_l02_runes.c
+lang: Plan 9 C
+desc: c02.l02.runes prints each rune's offset, U+ value, byte length, and round-trip validity for mixed ASCII and multibyte text, including a malformed byte case.
+@end

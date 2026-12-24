@@ -1,0 +1,73 @@
+P9ACADEMY LESSON 1
+id: c08.l01
+title: The Native Print Family in Practice
+course: c08
+course_title: Native Libraries and Robust Program Design
+difficulty: intermediate
+effort: 55 minutes
+prereq: c07.l01
+summary: Select descriptor, buffer, end-pointer, allocated, and rune formatting interfaces deliberately, check output errors and ownership, and remember that formatting success is not the same as file-output success.
+
+@section One family, several destinations
+Native formatting centers on a small family of functions. print writes to descriptor 1. fprint writes to a caller-chosen descriptor such as the error stream 2. snprint formats into a bounded buffer and takes the buffer capacity. seprint writes from a cursor and returns the new end pointer inside the buffer. smprint allocates a new string and returns a pointer the caller must free. Rune-oriented variants exist for text that must be measured or emitted as code points.
+
+Choose the interface from the destination. For a short message to the terminal, fprint is direct. For a diagnostic assembled in memory, snprint is bounded and predictable. When appending several pieces, seprint tracks the end pointer so the next call starts where the previous one stopped, always checking that the pointer stays within the buffer. When the result must outlive the function and its size is unknown, smprint is appropriate, but the caller owns the returned string and must handle nil on allocation failure.
+
+Each interface reports something different. snprint returns the number of bytes the formatted result wanted, not necessarily the number stored, so a return greater than or equal to the capacity means truncation occurred. seprint returns a pointer to the terminating NUL inside the buffer, which becomes the next write position and can equal the end pointer when the buffer is full. smprint returns nil on failure. print and fprint return a count of bytes written or a negative value on error.
+@end
+
+@objectives
+- Select descriptor, buffer, end-pointer, allocated, and rune formatting interfaces for the right destination.
+- Interpret the return values and truncation semantics of snprint, seprint, and smprint correctly.
+- Check output errors and free allocated strings without leaking or double freeing.
+- Use native verbs such as %r, %C, %S, and numeric flags accurately.
+@end
+
+@code
+title: Compare snprint, seprint, smprint, and print return values
+file: lessons/examples/c08_l01_outforms.c
+lang: Plan 9 C
+desc: c08.l01.outforms formats the same style of report into a stack buffer, appends with seprint, allocates with smprint, demonstrates truncation with a small capacity, and prints the byte count returned by print.
+@end
+
+@section Formatting is not writing
+A printable string in memory has no effect on a file until a write succeeds. snprint can succeed, seprint can terminate the string cleanly, and smprint can return a valid pointer, yet the subsequent fprint or write to a pipe, disk, or device can still fail with a negative count. Code that reports "output written" merely because smprint returned non-nil is lying to its caller.
+
+Check the destination operation separately. For a direct fprint, inspect the returned count and compare it with the expected length; for a buffered writer, inspect flush or close results. When a write fails, preserve the original error string before freeing temporary buffers or running other cleanup that might overwrite it. If a helper formats a report and returns it to a caller, document whether it returns ownership and whether the caller must check output separately.
+
+The %r verb is especially useful in diagnostics: it prints the current error string without needing a separate errstr call. Use it in the same expression where the failure is discovered, or save the message with werrstr if cleanup must happen first. For runes, use %C for a single Rune and %S for a rune string, and keep byte capacities distinct from rune counts. Precision on a %s conversion in native formatting counts bytes, not runes.
+@end
+
+@note
+Read man 2 print and man 2 fprint carefully. Check the exact return value meaning for each function on your target and test truncation with a capacity smaller than the formatted result so you see the difference between wanted length and stored bytes.
+@end
+
+@warning
+Never use sprint for new code: it has no destination bound and is retired for good reason. Never pass a negative capacity to a bounded formatter, and never keep using an smprint result without checking for nil and freeing it on every exit path.
+@end
+
+@exercise
+type: check
+title: c08.l01.ex01 - Select the safest formatting interface
+text: For each situation, choose the best native interface and explain why the alternatives are weaker: (a) print a one-line usage error to descriptor 2; (b) build a path into a 128-byte stack buffer; (c) append a suffix to an existing path inside that same buffer; (d) return a newly formatted label whose length is unknown; (e) print a Rune and a rune string into a buffer; (f) report an errno-free failure with its preserved error text. Include how you check truncation and ownership in each case.
+@end
+
+@exercise
+type: build
+title: c08.l01.ex02 - Propagate an output failure without losing its cause
+text: Build the outforms example and add a small reporting module that formats a multi-line summary with seprint and then writes it to a descriptor supplied by the caller. Test it with a normal file or terminal and with a deliberately failing destination such as a closed or read-only descriptor. Confirm the module returns a negative status, preserves the underlying error text with %r or werrstr, and never claims success solely because formatting succeeded.
+@end
+
+@outcomes
+- You can generate native text safely and handle destination errors explicitly.
+- You can interpret truncation and ownership for bounded, end-pointer, and allocated formatters.
+- You can preserve error context while cleaning up temporary strings and buffers.
+@end
+
+@references
+- man 2 print - native verbs, widths, %r, and rune formatting.
+- man 2 fprint - descriptor output and return values.
+- man 2 smprint - allocated formatted strings and ownership.
+- man 2 seprint - bounded append and end-pointer arithmetic.
+- man 2 errstr - preserving the error string across cleanup.
+@end

@@ -1,0 +1,72 @@
+P9ACADEMY LESSON 1
+id: c04.l01
+title: Arrays, Indexes, and Compile-Time Extents
+course: c04
+course_title: Arrays, Strings, and UTF
+difficulty: introductory
+effort: 45 minutes
+prereq: c03.l01
+summary: Use fixed arrays safely, calculate extents with nelem, distinguish array storage from initialized content, and explain when an array expression decays to a pointer.
+
+@section Storage is contiguous and the compiler does not bounds check
+An array declaration reserves a contiguous block of elements. int readings[6] owns six ints, and sizeof readings reports the total bytes of all six, not a pointer size. nelem(readings) divides the array size by one element and yields 6. Use nelem for loops and compile-time checks so that changing the declaration updates the bound automatically.
+
+Indexes in C run from 0 to nelem-1. Nothing checks them at run time in native C. Reading or writing past the end corrupts adjacent memory and may appear to work until a later function call fails mysteriously. When an index is computed from input, validate it against the bound before indexing. When a loop visits every element, loop over i < nelem(a), not a hard-coded number.
+
+An array is not the same as the number of values currently stored in it. A partial initializer fills the first elements and zeroes the rest; an array of eight slots may contain three meaningful records. Keep an explicit count variable for the number of valid entries, or reserve a sentinel value when zero cannot be real data. The storage extent and the content length answer different questions.
+@end
+
+@objectives
+- Use fixed arrays safely and compute bounds with nelem.
+- Distinguish total array size, element count, and initialized or meaningful content length.
+- Use native initializer forms, including designated initializers, correctly.
+- Explain when an array expression becomes a pointer and what information is lost.
+@end
+
+@code
+title: Aggregate a fixed array and inspect a partially initialized one
+file: lessons/examples/c04_l01_samples.c
+lang: Plan 9 C
+desc: c04.l01.samples sums a fully initialized array using nelem, then prints every slot of an eight-element array initialized only at indexes 2 and 5 so the zero-filled remainder is visible.
+@end
+
+@section Decay and function boundaries
+When an array name is passed to a function, the function receives the address of its first element. The parameter is written as int *a or int a[], and sizeof a inside the function measures a pointer, not the original array. Pass the length as a separate parameter, as sum(const int *a, int n) does, and make the caller compute it with nelem at the place where the array is still visible.
+
+Initializers in native C can be positional or designated. Positional initializers fill from index zero and require care when the array grows; designated initializers such as [2] 7 and [5] 11 make the intended slots obvious and zero every unspecified slot. Structure initializers follow the same principle with member names. Prefer explicit lengths and designated fields when the layout may evolve, and keep a constant for the maximum count so loops, storage, and validation share one source of truth.
+
+Do not use a sentinel unless no valid element can equal it. If zero is a legal measurement, a terminating zero cannot also mark the end of the list; carry a count instead. If you do choose a sentinel, document it at the declaration and check every loop that walks the array without a count.
+@end
+
+@note
+Read man 2 nelem and experiment with a small array: print sizeof a, sizeof a[0], and nelem(a), then print the same values inside a function taking int *a. Seeing the pointer-sized sizeof inside the callee makes the reason for the length parameter concrete.
+@end
+
+@warning
+Zero padding from a partial initializer is not a content count. Treating every zero slot as a valid reading changes averages and totals. State whether zero means "empty slot" or "measured zero" and keep a separate count when both can occur.
+@end
+
+@exercise
+type: predict
+title: c04.l01.ex01 - Identify valid indexes and sizeof/nelem results
+text: Given int a[6] = { [1] 10, [4] 20 }; and a function f(int *p), determine: (a) the valid index range; (b) sizeof a, sizeof a[0], and nelem(a) on your target; (c) the value of every element of a; (d) sizeof p inside f; and (e) what goes wrong if f tries to recover the element count with nelem(p). Explain how f should receive the length instead.
+@end
+
+@exercise
+type: build
+title: c04.l01.ex02 - Test empty, full, and partially initialized arrays
+text: Extend the samples example with a function that computes the sum and maximum of an array given a pointer and a count. Add tests for an empty array (count zero), the fully initialized array, and the partially initialized array with an explicit meaningful count that excludes the unused zero slots. Confirm the loops never read outside the declared storage and that a count larger than nelem is rejected before indexing.
+@end
+
+@outcomes
+- You can iterate exactly the intended elements and explain when an array expression becomes a pointer.
+- You can use nelem and explicit counts to separate storage extent from content length.
+- You can initialize arrays safely with positional or designated initializers and test boundary cases.
+@end
+
+@references
+- man 2 nelem - compile-time element count.
+- man 2 sizeof - array storage versus pointer size.
+- man 2 init - initializer syntax available in native C.
+- /sys/include/libc.h - function parameter conventions.
+@end

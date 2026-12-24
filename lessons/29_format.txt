@@ -1,0 +1,67 @@
+P9ACADEMY LESSON 1
+id: c08.l02
+title: Formatting, %r, Custom Verbs, and String Buffers
+course: c08
+course_title: Native Libraries and Robust Program Design
+difficulty: developing
+effort: 60 minutes
+prereq: c08.l01
+summary: Use print/snprint/seprint, report errors with %r, install custom %P and %R verbs with fmtinstall, and build strings with fmtstrinit/fmtprint/fmtstrflush knowing fmtprint returns status not byte count.
+
+@section Print verbs and error reporting
+Native formatting uses %d for int, %s for strings, %r for the current error string, %P for Point, and %R for Rectangle. %r expands to werrstr() after a failed system call, so diagnostics carry the kernel or library reason without the caller formatting errno by hand:
+
+fd = open(path, OREAD);
+if(fd < 0)
+	fprint(2, "open %s: %r\n", path);
+
+snprint and seprint bound output to a buffer and return the number of bytes that would have been printed (or -1 on encoding error), never written bytes. fmtprint on a Fmt returns 0 or -1 only, so callers check status, not length.
+@end
+
+@section Custom verbs and string buffers
+fmtinstall('P', fmtpoint) installs a verb callback. The callback receives a Fmt*, extracts its argument with `va_arg(f->args, Point)`, formats with `fmtprint(f, ...)`, and returns fmtprint's result. String building uses fmtstrinit to open a buffer, fmtprint to append, and fmtstrflush to extract and own the resulting malloc'd string, which the caller must free.
+
+int fmtpoint(Fmt *f){
+	Point p = va_arg(f->args, Point);
+	return fmtprint(f, "(%d,%d)", p.x, p.y);
+}
+@end
+
+@objectives
+- Format with print, snprint, and seprint and interpret their returns.
+- Report failures with %r and werrstr.
+- Install custom verbs with fmtinstall and extract args via va_arg.
+- Build and free strings with fmtstrinit, fmtprint, and fmtstrflush.
+@end
+
+@exercise
+type: check
+title: c08.l02.ex01 - Predict formatting results
+text: Given a failed open, write the exact diagnostic produced by `fprint(2, "open %s: %r\n", path)` when werrstr is "no such file". Then predict the output of fmtprint for %P and %R on Point(3,4) and Rectangle((1,2)-(9,10)), and state what fmtprint returns on success and failure.
+@end
+
+@exercise
+type: build
+title: c08.l02.ex02 - Install custom verbs and build a string
+text: Build c08_l02_fmtinstall.c, confirm %P/%R output and fmtstrflush ownership, then add a %S verb that formats a Span as `[lo,hi]` and use fmtprint/fmtstrflush to build a diagnostic string containing point, rect, and span. Free the string and verify fmtprint returned 0 not a byte count.
+@end
+
+@outcomes
+- You can report errors with %r and format native types.
+- You can install custom verbs and extract arguments safely.
+- You can build dynamic strings with fmtstr and know fmtprint returns status.
+@end
+
+@references
+- man 3 print - formatting verbs and %r.
+- man 3 fmtinstall - installing custom verbs.
+- man 3 fmtstr - string formatting buffers.
+- /sys/src/libfmt - fmtprint, fmtstrflush, and native verb implementations.
+@end
+
+@code
+title: %r, custom %P and %R verbs, and string formatting
+file: lessons/examples/c08_l02_fmtinstall.c
+lang: Plan 9 C
+desc: c08.l02.fmtinstall reports %r after a failed open, installs %P and %R callbacks that fetch Point/Rect via va_arg, builds a string with fmtstrinit/fmtprint/fmtstrflush, frees it, and checks fmtprint status.
+@end

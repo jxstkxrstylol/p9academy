@@ -1,0 +1,64 @@
+P9ACADEMY LESSON 1
+id: c11.l02
+title: Offscreen Double Buffering
+course: c11
+course_title: libdraw and Interactive Graphics
+difficulty: developing
+effort: 70 minutes
+prereq: c11.l01
+summary: Allocate an offscreen backbuffer from screen->r with screen->chan, implement eresized(int new) to reattach the window and reallocate back, draw relative to back->r.min, blit once with draw + flushimage, and loop over mouse/resize/keyboard with alt.
+
+@section Allocate and resize the backbuffer
+initdraw connects to display and sets screen. The backbuffer is allocimage(display, screen->r, screen->chan, 0, DNofill) so it matches the screen rectangle and channel. On resize, eresized(1) calls getwindow(display, Refnone) to reattach screen->r, frees the old back, allocates a new one from screen->r, and redraws.
+
+if(eresized(1)) is the resize path; drawing never assumes (0,0) because the backbuffer rectangle can move. All primitive calls use back->r.min as the origin offset.
+@end
+
+@section Blit once per frame
+After drawing into back, a single draw copies the whole backbuffer to the screen:
+
+draw(screen, screen->r, back, nil, back->r.min);
+flushimage(display, 1);
+
+The main loop alt's over mc->c (Mouse), mc->resizec (int), and kc->c (Rune). A click toggles invert; resize calls eresized(1); q exits. At idle the program blocks in alt instead of polling.
+@end
+
+@objectives
+- Allocate back from screen->r with screen->chan.
+- Implement eresized(int new) with getwindow and reallocation.
+- Draw relative to back->r.min, not (0,0).
+- Blit once with draw and flushimage.
+- Loop on mouse/resize/keyboard with alt and block at idle.
+@end
+
+@exercise
+type: check
+title: c11.l02.ex01 - Predict resize behavior
+text: After a window resize, state the order of getwindow, freeimage, allocimage, redraw, and blit. Explain why drawing at (0,0) is wrong after a repositioned backbuffer and what back->r.min supplies. Describe what happens if eresized is called with new == 0.
+@end
+
+@exercise
+type: build
+title: c11.l02.ex02 - Build a double-buffered invert-on-click
+text: Build c11_l02_backbuf.c, run it under libdraw, click to toggle invert, resize the window, and confirm redraw uses the new backbuffer. Verify the blit happens exactly once per frame and the program blocks at idle. Clean shutdown must free back and close display.
+@end
+
+@outcomes
+- You can allocate and resize an offscreen backbuffer.
+- You can draw relative to back->r.min.
+- You can blit once per frame and block at idle.
+@end
+
+@references
+- man 2 initdraw / allocimage / draw - screen and offscreen images.
+- man 2 getwindow - window reattachment after resize.
+- man 2 alt - event selection on draw channels.
+- /sys/src/libdraw - initdraw, getwindow, flushimage implementations.
+@end
+
+@code
+title: initdraw, offscreen backbuffer, resize, and alt input loop
+file: lessons/examples/c11_l02_backbuf.c
+lang: Plan 9 C
+desc: c11.l02.backbuf allocates back from screen->r, implements eresized(int new) with getwindow/reallocation, draws relative to back->r.min, blits with draw+flushimage, and loops on mouse/resize/keyboard with alt.
+@end

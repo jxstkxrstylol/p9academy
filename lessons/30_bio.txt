@@ -1,0 +1,62 @@
+P9ACADEMY LESSON 1
+id: c08.l03
+title: Project: Buffered I/O with Bio
+course: c08
+course_title: Native Libraries and Robust Program Design
+difficulty: intermediate
+effort: 90 minutes
+prereq: c08.l02
+summary: Build a buffered line filter with Bopen/Binit, Brdline/Brdstr/Blinelen, Bprint/Bwrite, and Bterm, handling optional input and output files, final unterminated lines, and checking every buffered transfer return.
+
+@section Open and initialize bio buffers
+Bopen(name, OREAD) allocates and owns a Biobuf for reading; Binit(&buf, fd, OREAD) wraps an existing descriptor without owning it. Output uses Bopen(outfile, OWRITE) or Binit(&buf, 1, OWRITE). The caller tracks which buffers it owns so Bterm closes only those.
+
+usage: bopen [-o outfile] [infile]
+@end
+
+@section Read lines and handle remainders
+Brdline returns a line including its delimiter and sets Blinelen. When it returns nil but Blinelen > 0, the final unterminated line or oversize line remains buffered; Brdstr retrieves it as a malloc'd string that the caller frees. A zero Blinelen means true end of input.
+
+Bprint writes formatted text; Bwrite writes raw bytes and both must be checked against expected counts. Bterm flushes and frees/closes only owned buffers and returns the Bflush value.
+
+Tests cover normal lines, an input with no final newline, an oversized line, missing input (open failure), write failure to /dev/full if present, and verifying each open buffer is closed exactly once.
+@end
+
+@objectives
+- Choose Bopen for owned buffers and Binit for descriptor-owned buffers.
+- Read lines with Brdline and retrieve remainders with Brdstr.
+- Check Bprint and Bwrite return counts.
+- Let Bterm flush and release only owned buffers.
+@end
+
+@exercise
+type: check
+title: c08.l03.ex01 - Predict buffered reads
+text: For an input file containing `one\ntwo` with no trailing newline, state what Brdline returns on the first and second calls, what Blinelen is after each nil return, and what Brdstr must be used for. Explain what Bterm does differently for a Bopen buffer versus a Binit-wrapped descriptor.
+@end
+
+@exercise
+type: project
+title: c08.l03.ex02 - Build and harden a line filter
+text: Build c08_l03_bopen.c with optional `-o outfile` and optional infile, copy every line, handle a final unterminated line via Brdstr, check Bprint/Bwrite returns, and free Brdstr results. Add tests for missing input, output to /dev/full if present, and verify Bterm flushes and releases owned buffers exactly once. Document each file descriptor and buffer ownership decision.
+@end
+
+@outcomes
+- You can filter lines with buffered I/O and handle remainders.
+- You can check every buffered transfer and report failures.
+- You can manage buffer ownership so Bterm closes only owned buffers.
+@end
+
+@references
+- man 3 Bopen - opening and owning bio buffers.
+- man 3 Brdline / Brdstr - line reading and remainders.
+- man 3 Bterm - flush and release semantics.
+- /sys/src/libbio - Brdline, Brdstr, Blinelen, and Bterm implementations.
+@end
+
+@code
+title: Buffered line filter with Brdline, Brdstr, Bprint, and Bterm
+file: lessons/examples/c08_l03_bopen.c
+lang: Plan 9 C
+desc: c08.l03.bopen copies lines from an optional input to an optional output, retrieves final unterminated lines with Brdstr, checks Bprint/Bwrite, and lets Bterm flush and release only owned buffers.
+@end
